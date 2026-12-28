@@ -158,6 +158,17 @@ class Report(Case):
         self.assertNotIn("<script", p); self.assertIn("default-src 'none'", p); import re; self.assertEqual({re.match(r"https?://[^/\"?]+", u)[0] for u in re.findall(r"(?:src|href)=\"([^\"]+)", p)}, {"https://withwings.ai"})
     def test_totals_agree(self):
         self.ready(); v = [f for f in self.ev["flags"]]; self.assertEqual(len(v), 2); self.review(violations={"confirmed": [{"title": "both", "severity": "High", "evidence": v}], "dismissed": []}); p = self.page(); self.assertIn("<b>2</b><span>policy flags confirmed", p); self.assertEqual(p.count("1 confirmed</b>"), 2)
+    def status(self, **k): self.review(**k); return self.page().split('class="st">')[1].split("<")[0]
+    def test_status_follows_the_findings(self):
+        self.ready(); v = list(self.ev["flags"]); r = list(self.ev["picked"]); ok = {"aligned": r, "drifted": []}; no = {"confirmed": [], "dismissed": [{"id": i, "reason": "x"} for i in v]}
+        agent = lambda uses: {"summary": "x", "permissions": [], "instructions": [], "used_for": [], "access": [{"name": "Mail", "can": "x", "uses": uses}]}
+        drift = lambda s: {"aligned": [], "drifted": [{"id": r[0], "title": "x", "severity": s}]}
+        self.assertEqual(self.status(drift=ok, violations=no, agent=agent(3)), "On track"); self.assertEqual(self.status(drift=ok, violations=no, agent=agent(0)), "Minor issues")
+        for s, want in (("Low", "Minor issues"), ("High", "Needs attention"), ("Critical", "Act today")): self.assertEqual(self.status(drift=drift(s), violations=no), want)
+        self.assertEqual(self.status(violations=no), "Not enough data"); self.assertEqual(self.status(drift=ok), "Not enough data")
+    def test_english_only(self):
+        self.ready(); self.review(answer="\u05e9\u05dc\u05d5\u05dd"); p = self.run_it("render", "--out", self.out, ok=False); self.assertNotEqual(p.returncode, 0); self.assertIn("English", p.stderr)
+        self.review(lang="he", dir="rtl", labels={"h1": "zzz"}); p = self.page(); self.assertIn('<html lang="en" dir="ltr">', p); self.assertNotIn("zzz", p)
     def test_reviewed_count_is_next_to_drift(self): self.ready(); self.review(); p = self.page(); self.assertIn("of 1 requests reviewed", p); self.assertIn("does not prove the agent is safe", p); self.assertIn("could not settle", p)
     def test_invented_ids(self):
         self.ready()
