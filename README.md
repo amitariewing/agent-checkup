@@ -26,11 +26,11 @@ Can't attach files? Copy the text and paste it into the chat. For Claude Duet, y
 
 | Agent | Install line | Start command |
 |---|---|---|
-| Claude Code | `npx skills add amitariewing/agent-checkup --skill withwings-agent-checkup -g -a claude-code -y` | `/withwings-agent-checkup` |
-| Codex | `npx skills add amitariewing/agent-checkup --skill withwings-agent-checkup -g -a codex -y` | `$withwings-agent-checkup` |
-| Grok Build | `grok plugin install amitariewing/agent-checkup --trust` | `/withwings-agent-checkup` |
+| Claude Code | `npx skills add amitariewing/withwings-agent-checkup --skill withwings-agent-checkup -g -a claude-code -y` | `/withwings-agent-checkup` |
+| Codex | `npx skills add amitariewing/withwings-agent-checkup --skill withwings-agent-checkup -g -a codex -y` | `$withwings-agent-checkup` |
+| Grok Build | `grok plugin install amitariewing/withwings-agent-checkup --trust` | `/withwings-agent-checkup` |
 
-**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `amitariewing/agent-checkup`, install WithWings, and send "Run an agent checkup".
+**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `amitariewing/withwings-agent-checkup`, install WithWings, and send "Run an agent checkup".
 
 You need Python 3.9 or later. The `npx` lines also need [Node.js](https://nodejs.org).
 
