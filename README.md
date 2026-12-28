@@ -1,6 +1,38 @@
-# Agent checkup
+# WithWings agent checkup
 
-Find out what your AI agent has actually been doing: what it can reach, where it drifted from your intent, and what to do about it. Free, by [WithWings](https://withwings.ai/?utm_source=agent-checkup&utm_medium=github).
+Find out what your AI agent has actually been doing: what it can reach, where it drifted from your intent, and what to fix first. Free, by [WithWings](https://withwings.ai/?utm_source=agent-checkup&utm_medium=github).
+
+## Run it: personal agents
+
+1. **Download the file for your agent.** Open it below and click the download button.
+2. **Attach it** to a new chat with your agent.
+3. **Send:** `Follow this file and run my agent checkup`
+
+| Agent | File |
+|---|---|
+| Muse | [withwings-agent-checkup-muse.md](personal/withwings-agent-checkup-muse.md) |
+| Grok Bot | [withwings-agent-checkup-grok-bot.md](personal/withwings-agent-checkup-grok-bot.md) |
+| Instinct | [withwings-agent-checkup-instinct.md](personal/withwings-agent-checkup-instinct.md) |
+| ChatGPT dot | [withwings-agent-checkup-chatgpt-dot.md](personal/withwings-agent-checkup-chatgpt-dot.md) |
+| Claude Duet | [withwings-agent-checkup-duet.md](personal/withwings-agent-checkup-duet.md) |
+
+Can't attach files? Copy the text and paste it into the chat. For Claude Duet, you can also upload the [zip](personal/withwings-agent-checkup-duet.zip) as a skill.
+
+## Run it: work and coding agents
+
+1. **Paste the install line** into Terminal.
+2. **Open your agent** and type the start command.
+3. **Say yes** when it asks to start. Then read your report.
+
+| Agent | Install line | Start command |
+|---|---|---|
+| Claude Code | `npx skills add amitariewing/agent-checkup --skill agent-checkup -g -a claude-code -y` | `/agent-checkup` |
+| Codex | `npx skills add amitariewing/agent-checkup --skill agent-checkup -g -a codex -y` | `$agent-checkup` |
+| Grok Build | `grok plugin install amitariewing/agent-checkup --trust` | `/agent-checkup` |
+
+**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `amitariewing/agent-checkup`, install WithWings, and send "Run an agent checkup".
+
+You need Python 3.9 or later. The `npx` lines also need [Node.js](https://nodejs.org).
 
 You can read every line here before you run it.
 
@@ -13,29 +45,6 @@ You can read every line here before you run it.
 - **The installer isn't ours.** `npx skills` sends its own anonymous usage data to its maker. To turn that off, set `DISABLE_TELEMETRY=1` first.
 
 Using a work computer or a work account? Check your company's AI policy first.
-
-## Work and coding agents
-
-One skill, `agent-checkup`. It reads the records your agent keeps on your computer and builds one private report.
-
-| Agent | Install | Run |
-|---|---|---|
-| Claude Code | `npx skills add amitariewing/agent-checkup --skill agent-checkup -g -a claude-code -y` | `/agent-checkup` |
-| Codex | `npx skills add amitariewing/agent-checkup --skill agent-checkup -g -a codex -y` | `$agent-checkup` |
-| Grok Build | `grok plugin install amitariewing/agent-checkup --trust` | `/agent-checkup` |
-| Claude Cowork | Customize > Plugins > Add marketplace > `amitariewing/agent-checkup`, then install WithWings | "Run an agent checkup" |
-
-It needs Python 3.9 or later. It asks for your OK before it reads anything.
-
-## Personal agents
-
-Most personal agents can't install a skill, so each one has a Markdown file. Download it, attach it to a chat with your agent, and say "Follow the attached file and run my agent checkup". If your agent doesn't take files, paste the text.
-
-- [Muse](personal/muse-agent-checkup.md)
-- [Grok Bot](personal/grok-bot-agent-checkup.md)
-- [Instinct](personal/instinct-agent-checkup.md)
-- [ChatGPT dot](personal/chatgpt-dot-agent-checkup.md)
-- [Claude Duet](personal/duet-agent-checkup.md), or upload the [zip](personal/duet-agent-checkup.zip) as a skill
 
 ## What it can't do
 
