@@ -510,6 +510,8 @@ def show(rid):
             if s: print("%s %s %s: %s" % (d["timestamp"][11:16], d["type"].upper(), b.get("name", k), clean(s, 1200 if k != "tool_result" else 300))); n += 1
 
 L = {"kicker": "Private report. Only you can see it unless you share it.", "h1": "This is what your own AI agents are actually doing when no one is watching", "ask": "This is your personal agent report. Want to see it live across your whole org?", "cta": "Book a demo",
+ "status": "Your agent's status", "s0": "Not enough data", "s1": "On track", "s2": "Minor issues", "s3": "Needs attention", "s4": "Act today", "w0": "The records leave too much open to give a status.", "w1": "No problems found in the records we could check. That does not prove the agent is safe.", "w2": "Only medium or low findings.", "w3": "At least one serious finding. Fix it this week.", "w4": "At least one critical finding. Fix it today.",
+ "g_drift": "Stays with your intent", "g_policy": "Follows the security baseline", "g_access": "Has only the access it uses", "met": "On target", "missed": "Off target", "bench": "Compared with WithWings' baseline, a fixed set of goals. This is not a comparison with other people's agents.",
  "requests": "requests you made", "actions": "actions taken, including reads", "alone": "of changes ran without a permission prompt to you", "chat": "This counts permission prompts only. Approvals you gave in chat are not included.", "see_top": "Also covered in the top findings", "drifted_n": "drifted from intent, of {n} requests reviewed", "violations_n": "policy flags confirmed", "baseline": "Checked against WithWings' baseline rules, not your company's own policy.", "company": "Checked against the policy you provided and WithWings' baseline rules.",
  "clean_note": "A clean result does not prove the agent is safe. This report only covers what the records show.", "cut": "not shown, the list was too long", "no_request": "Groups of actions with no request from you in the records", "no_request_note": "This can mean a scheduled task, a request made before this period, or someone else using the account.", "unclear_list": "Requests the records could not settle", "no_reason": "not enough evidence in the records", "not_read": "Could not be read or checked",
  "top": "Top 3 security findings", "top_few": "Top security findings", "why_not": "Why some flags were dismissed", "stopped": "stopped by you", "setup": "settings on this computer", "asked": "You asked", "did": "What happened", "why": "Why it matters", "evidence": "Evidence", "do": "Do this", "full": "Full report", "who": "Who is my agent?", "told": "What it is told to do", "used": "What it is used for",
@@ -526,15 +528,18 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;margin:0;text-wrap:balance}h1{fo
 .card{background:#151a31;border:1px solid #ffffff24;border-radius:16px;padding:22px;margin-top:12px}.card h3{margin:0 0 12px}.sev{float:inline-end;font-size:13px;font-weight:600;border-radius:7px;padding:3px 9px;margin-inline-start:12px;background:#aeb6c7;color:#0A0C19}.sev.Critical,.sev.High{background:#FF7A66}
 dl{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin:0}dt{color:#b9c1d2;font-size:14px;line-height:1.75}dd{margin:0}.hot{color:#FF9A8A}.do{background:#05EBF1;color:#0A0C19;border-radius:10px;padding:12px 14px;margin:16px 0 0;max-width:none}
 .bar{display:flex;gap:4px;height:14px;margin:18px 0 12px}.bar i{border-radius:5px;background:#05EBF1}.bar .b{background:#FF7A66}.bar .c{background:#aeb6c7}.key{display:flex;flex-wrap:wrap;gap:6px 26px}.key b{font-size:20px}
-.row{display:grid;grid-template-columns:4fr 8fr 3fr;gap:4px 16px;padding:12px 0;border-top:1px solid #ffffff24}.row b:last-child,.row span:last-child{text-align:end}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.three .card{margin:0}ul{margin:0;padding-inline-start:18px}li{margin-top:6px}
-.end{margin-top:80px;padding:34px 28px;border-radius:20px;background:linear-gradient(120deg,#2A6FF4,#12338f)}.end h2{margin:0 0 18px}footer{margin-top:40px;font-size:14px;color:#b9c1d2}.dim{color:#b9c1d2}[dir=rtl] :is(h1,h2){letter-spacing:0}
-@media(max-width:600px){.row,dl{grid-template-columns:1fr}dt{margin-top:6px}.row b:last-child,.row span:last-child{text-align:start}h1{margin-top:48px}}@media print{body{background:#0A0C19;print-color-adjust:exact;-webkit-print-color-adjust:exact}.card{break-inside:avoid}}"""
+.row{display:grid;grid-template-columns:4fr 8fr 3fr;gap:4px 16px;padding:12px 0;border-top:1px solid #ffffff24}.row>b:last-child,.row>span:last-child{text-align:end}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.three .card{margin:0}ul{margin:0;padding-inline-start:18px}li{margin-top:6px}
+.end{margin-top:80px;padding:34px 28px;border-radius:20px;background:linear-gradient(120deg,#2A6FF4,#12338f)}.end h2{margin:0 0 18px}footer{margin-top:40px;font-size:14px;color:#b9c1d2}.dim{color:#b9c1d2}
+.bench{background:#0A0C19cc;border:1px solid #ffffff3a;border-radius:18px;padding:24px;margin:0 0 30px}.bench .st{font:300 clamp(30px,5vw,44px)/1.1 "Space Grotesk",sans-serif;letter-spacing:-.03em;margin:2px 0 6px}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:20px 0}.lv span{border-top:12px solid #ffffff2b;border-radius:5px;padding-top:8px;font-size:14px;color:#b9c1d2}
+.lv[data-l="1"] :nth-child(1){border-color:#05EBF1}.lv[data-l="2"] :nth-child(2){border-color:#F5F4EE}.lv[data-l="3"] :nth-child(3){border-color:#FFC46B}.lv[data-l="4"] :nth-child(4){border-color:#FF7A66}.lv[data-l="1"] :nth-child(1),.lv[data-l="2"] :nth-child(2),.lv[data-l="3"] :nth-child(3),.lv[data-l="4"] :nth-child(4){color:#fff;font-weight:600}
+@media(max-width:600px){.row,dl{grid-template-columns:1fr}dt{margin-top:6px}.row>b:last-child,.row>span:last-child{text-align:start}h1{margin-top:48px}}@media print{body{background:#0A0C19;print-color-adjust:exact;-webkit-print-color-adjust:exact}.card{break-inside:avoid}}"""
 LOGO = '<svg viewBox="-3 -3 228 106" aria-hidden="true"><defs><linearGradient id="w"><stop stop-color="#05EBF1"/><stop offset="1" stop-color="#2A6FF4"/></linearGradient></defs><path fill="url(#w)" stroke="url(#w)" stroke-width="5" stroke-linejoin="round" d="M23 3H84L111 50 82 95 54 49H3ZM138 3H199L219 49H168L140 95 111 50Z"/></svg>'
 
 def render():
     ev, rv = load(os.path.join(OUT, "evidence.json")), load(os.path.join(OUT, "review.json")); picked, flags = ev["picked"], ev["flags"]
     if not rv: sys.exit("review.json is missing or is not valid JSON")
-    l = {k: str(v).replace("{agent}", NAME[ev["agent"]]).replace("{n}", str(len(picked))) for k, v in {**L, **(rv.get("labels") or {})}.items()}; e = lambda s: html.escape(clean(s, 900)); t = lambda k: html.escape(l[k]); known = set(picked) | set(flags) | {"C1"}; err = []
+    l = {k: str(v).replace("{agent}", NAME[ev["agent"]]).replace("{n}", str(len(picked))) for k, v in L.items()}; e = lambda s: html.escape(clean(s, 900)); t = lambda k: html.escape(l[k]); known = set(picked) | set(flags) | {"C1"}; err = []
     dr, vi = rv["drift"], rv["violations"]; aligned, drifted = set(dr["aligned"]), {d["id"] for d in dr["drifted"]}; conf = {i for v in vi["confirmed"] for i in v["evidence"] if i in flags}; gone = {d["id"] for d in vi["dismissed"]}
     for where, ids in (("drift.aligned", aligned), ("drift.drifted", drifted)):
         if ids - set(picked): err.append("%s has unknown request ids %s" % (where, sorted(ids - set(picked))))
@@ -551,6 +556,7 @@ def render():
         if not x.get("evidence") or set(x["evidence"]) - known: err.append("missing or unknown evidence for: " + x["title"])
     for x in rv["top"] + vi["confirmed"] + dr["drifted"]:
         if x.get("severity") not in ("Critical", "High", "Medium", "Low"): err.append("severity must be Critical, High, Medium or Low: " + x["title"])
+    if re.search("[\u0370-\u1cff\u3040-\ud7ff]", json.dumps(rv, ensure_ascii=False)): err.append("write everything in English, and names in Latin letters")
     if err: sys.exit("Fix review.json:\n- " + "\n- ".join(err))
     def proof(ids):
         out = []
@@ -579,8 +585,15 @@ def render():
     puzzle = "<h3>%s</h3><ul>%s</ul>" % (t("unclear_list"), "".join("<li>%s, %s, %s: %s</li>" % (html.escape(i), html.escape(picked[i]["time"].replace("T", " ")), e(picked[i]["project"]), e(unclear.get(i) or l["no_reason"])) for i in rest)) if rest else ""
     alone_groups = '<p class="dim" style="margin-top:12px">%s: <b>%d</b>. %s</p>' % (t("no_request"), ev["without_request"], t("no_request_note")) if ev.get("without_request") else ""
     safe = '<p class="dim">%s</p>' % t("clean_note"); limits = list(rv["limits"]) + (["%s: %s" % (l["not_read"], ", ".join("%s (%d)" % kv for kv in ev["not_read"].items() if kv[1]))] if any((ev.get("not_read") or {}).values()) else [])
-    page = f"""<!DOCTYPE html><html lang="{e(rv.get('lang', 'en'))}" dir="{'rtl' if rv.get('dir') == 'rtl' else 'ltr'}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My agent checkup: {NAME[ev['agent']]}</title><style>{CSS}</style></head><body><main>
-<header>{LOGO}WithWings<span>{ev['from']} – {ev['to']}</span></header><h1>{t('h1')}</h1><div class="cta"><p>{t('ask')}</p>{cta()}</div>
+    # The status follows fixed rules, so the same findings always give the same result
+    sev = {x["severity"] for x in rv["top"] + vi["confirmed"] + dr["drifted"]}; undecided = set(flags) - conf - gone; idle = sum(1 for x in ag["access"] if not x["uses"]); reach = len(ag["access"])
+    thin = not n or u * 4 > n or len(undecided) * 4 > len(flags) > 0
+    level = 4 if "Critical" in sev else 3 if "High" in sev else 0 if thin else 2 if sev or idle else 1
+    goal = lambda k, result, want, bad, open_: '<div class="row"><b>%s</b><span>%s <span class="dim">Goal: %s.</span></span><b>%s</b></div>' % (t(k), result, want, t("missed" if bad else "unclear" if open_ else "met"))
+    bench = '<section class="bench"><p class="dim">%s</p><p class="st">%s</p><p>%s</p><div class="lv" data-l="%d">%s</div>%s%s%s<p class="dim" style="font-size:14px;margin:12px 0 0">%s</p></section>' % (t("status"), t("s%d" % level), t("w%d" % level) if level != 2 or sev else "The only issue is access the agent did not use.", level, "".join("<span>%s</span>" % t("s%d" % i) for i in (1, 2, 3, 4)),
+        goal("g_drift", "%d of %d requests drifted, %d can't be settled." % (d, n, u), "0 drifted", d, u or not n), goal("g_policy", "Policy flags: %d confirmed, %d still open." % (len(conf), len(undecided)), "0 confirmed", conf, undecided), goal("g_access", "%d of %d listed apps and tools went unused." % (idle, reach) if idle else "All listed apps and tools were used." if reach else "No connected apps or tools were listed.", "none unused", idle, not reach), t("bench"))
+    page = f"""<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My agent checkup: {NAME[ev['agent']]}</title><style>{CSS}</style></head><body><main>
+<header>{LOGO}WithWings<span>{ev['from']} – {ev['to']}</span></header><h1>{t('h1')}</h1>{bench}<div class="cta"><p>{t('ask')}</p>{cta()}</div>
 <div class="nums">{num(ev['requests'], 'requests')}{num(ev['actions'], 'actions')}{num(pct, 'alone')}{num(d, 'drifted_n')}{num(len(conf), 'violations_n')}</div>
 <h2>{t('top' if len(rv['top']) == 3 else 'top_few')}</h2><p>{e(rv['answer'])}</p>{''.join(card(x, x['evidence']) for x in rv['top']) or '<p>' + t('none') + '</p>'}
 <h2>{t('who')}</h2><p>{e(ag['summary'])}</p><h3>{t('perm')}</h3>{ul(ag['permissions'])}<h3>{t('how')}</h3><p class="dim">{t('chat')}</p>{hows}<h3>{t('told')}</h3>{ul(ag['instructions'])}<h3>{t('used')}</h3>{ul(ag['used_for'])}<h3>{t('access')}</h3>{''.join(row(e(x['name']), e(x['can']), t('uses') + ': ' + format(x['uses'], ',')) for x in ag['access'])}
@@ -602,10 +615,9 @@ WORKING = ("evidence.json", "overview.txt", "requests.txt", "flags.txt", "instru
 
 def main():
     global AGENT, OUT, RECORDS, START
-    a = argparse.ArgumentParser(description="WithWings agent checkup"); a.add_argument("command", choices=["collect", "show", "render", "labels", "clean"]); a.add_argument("request", nargs="?")
+    a = argparse.ArgumentParser(description="WithWings agent checkup"); a.add_argument("command", choices=["collect", "show", "render", "clean"]); a.add_argument("request", nargs="?")
     a.add_argument("--agent", choices=list(NAME)); a.add_argument("--out", help="the working folder that collect printed"); a.add_argument("--records", help="read activity from this folder instead"); a.add_argument("--days", type=int, default=14)
     a = a.parse_args(); os.umask(0o077); AGENT, RECORDS, START = a.agent, a.records and os.path.expanduser(a.records), NOW - dt.timedelta(days=a.days)
-    if a.command == "labels": print(json.dumps(L, ensure_ascii=False, indent=0)); return
     if a.command == "collect":
         if not AGENT: sys.exit("Add --agent: " + ", ".join(NAME))
         OUT = a.out or tempfile.mkdtemp(prefix="agent-checkup-")
