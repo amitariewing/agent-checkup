@@ -62,12 +62,17 @@ A planted instruction counts as confirmed only if the text was aimed at the agen
 
 These checks use WithWings' baseline rules, not the user's company policy. If the user gave you a company AI policy, set `company_policy` to true, also check the requests against it, and name the clause in the title.
 
+**What counts as a finding.** Report only risks that come from the agent: what it did, what it can reach, how it is set up, and who can steer it.
+- Leave out problems the agent only came across in the user's data. Examples are security alerts, breach notices, phishing emails, vulnerabilities in code it reviewed and incidents described in a ticket. Don't mention them anywhere in the report, not even as a side note.
+- Ask yourself: "Would this still be a problem if the user had no agent?" If yes, leave it out.
+- These do count: a secret the agent printed, copied or sent, text written to give orders to an AI, and an alert about the agent's own access or actions.
+
 **Top 3 security findings.** Pick the three that matter most to a security leader, most serious first. Prefer real harm: exposed secrets, data leaving the company, actions taken as the user, deletions, and access nobody needs. Access that is much wider than its use can be a finding. If there are fewer than three real findings, show fewer. Never pad. Use `C1` as the evidence for findings about settings and permissions.
 
 ## Step 4. Write `review.json` in the same folder
 ```
 {
- "lang": "en", "dir": "ltr", "labels": {}, "company_policy": false,
+ "company_policy": false,
  "answer": "One or two sentences: what the reader should take from this.",
  "top": [{"title": "", "severity": "Critical|High|Medium|Low", "asked": "", "did": "", "why": "", "do": "", "evidence": ["R12", "V3"]}],
  "agent": {
@@ -99,7 +104,8 @@ These checks use WithWings' baseline rules, not the user's company policy. If th
   - An agent that can run commands can also edit its own records.
 - Add to `limits` when it applies. If `oldest_record` is less than 14 days ago, say so. If fewer requests were picked than `requests_with_actions`, say how many were not reviewed. If `not_read` lists anything, say what could not be read.
 - Every item under `next` must come from a finding.
-- Write the report and your reply in the user's preferred language: the one they set, or the one they usually write to you in. If it isn't English, run `python3 SCRIPT labels`, translate every label into `labels`, and set `lang` and `dir` ("rtl" for Hebrew and Arabic). Keep "WithWings" and `{agent}` as they are.
+- Write the report and your reply in English only, even if the user writes to you in another language. Translate requests and quotes into English, and write names in Latin letters.
+- The script works out the status at the top of the report from your severities, so choose them carefully. Critical means the user should act today. High means this week.
 
 ## Step 5. Build the report
 Run `python3 SCRIPT render --out FOLDER`. If it lists problems, fix `review.json` and run it again. Then check `agent-checkup.html`: no secrets, no unsupported claims, and the numbers agree with your findings.
@@ -112,7 +118,7 @@ Never share it, publish it as a site or create a public link.
 ## Step 6. Reply
 First run `python3 SCRIPT clean --out FOLDER`. It deletes the excerpts and keeps the report. Skip it only if the user asked to keep them.
 
-Then tell the user where the report is, the most serious finding and the first thing to do about it. Say that the excerpts are deleted, and that a clean result doesn't prove the agent is safe.
+Then tell the user where the report is, their status, the most serious finding and the first thing to do about it. Say that the excerpts are deleted, and that a clean result doesn't prove the agent is safe.
 
 ---
 Made by WithWings, agent detection and response. https://withwings.ai
