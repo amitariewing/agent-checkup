@@ -1,0 +1,14 @@
+{
+  "name": "withwings",
+  "owner": {
+    "name": "WithWings"
+  },
+  "plugins": [
+    {
+      "name": "withwings",
+      "source": "./",
+      "description": "Check what your AI agent has actually been doing: what it can reach, where it drifted from your intent, and where it broke policy."
+    }
+  ],
+  "description": "Free checkups for AI agents, by WithWings."
+}

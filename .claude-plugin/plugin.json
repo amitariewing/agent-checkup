@@ -1,0 +1,9 @@
+{
+  "name": "withwings",
+  "version": "0.1.0",
+  "description": "Check what your AI agent has actually been doing: what it can reach, where it drifted from your intent, and where it broke policy.",
+  "author": {
+    "name": "WithWings",
+    "url": "https://withwings.ai"
+  }
+}
