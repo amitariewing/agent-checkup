@@ -22,7 +22,7 @@ Can't attach files? Copy the text and paste it into the chat. For Claude Duet, y
 
 1. **Paste the install line** into Terminal.
 2. **Open your agent** and type the start command.
-3. **Say yes** when it asks to start. Then read your report.
+3. **Say yes** when it asks to start. Then read your report and pick the fixes you want.
 
 | Agent | Install line | Start command |
 |---|---|---|
@@ -62,10 +62,23 @@ The agent judges its own findings, so check the important ones yourself. The sta
 ## What happens to your data
 
 - **WithWings gets nothing.** We don't receive, see or store your activity or your report.
-- **The script makes no network calls.** It reads your agent's activity records, settings and instruction files. It changes nothing outside its own private folder.
+- **The script makes no network calls.** It reads your agent's activity records, settings and instruction files. It changes nothing outside its own private folder unless you approve a fix.
 - **Your AI provider does see excerpts.** Your agent reads them to judge its own work, the same way it reads the rest of your chat. The script hides the passwords and keys it recognizes, but it can miss some.
 - **Excerpts are deleted at the end.** The report stays on your computer unless you choose to save it somewhere else.
 - **The installer isn't ours.** `npx skills` sends its own anonymous usage data to its maker. To turn that off, set `DISABLE_TELEMETRY=1` first.
+
+## Fixes
+
+After the report, the agent offers a fix for the findings that have one. It shows the exact change and waits for your yes. Each fix can only add a stricter rule.
+
+| Agent | What a fix does |
+|---|---|
+| Claude Code | Adds a permission rule to `~/.claude/settings.json`, or a line to `~/.claude/CLAUDE.md`, for all your projects |
+| Codex | Adds a line to `~/.codex/AGENTS.md`, for all your projects |
+| Cowork and Grok Build | Gives you the steps to do it yourself |
+| Personal agents | Saves a standing instruction, or shows you which setting to change |
+
+In Claude Code and Codex, a backup is saved next to the file first. A fix lowers the risk. It doesn't undo what already happened.
 
 Using a work computer or a work account? Check your company's AI policy first.
 

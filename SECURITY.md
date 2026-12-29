@@ -14,8 +14,11 @@ Tell us what an attacker could do, and how to reproduce it with invented data.
 ## What the script may do
 - **Reads:** the agent's activity records, settings and instruction files on this computer
 - **Writes:** one private folder, which only your user account can open
+- **Changes, only with `fix --apply`:** adds stricter rules to Claude Code's `settings.json`, or a line to `CLAUDE.md` or `AGENTS.md` in your user folder. It saves a backup first, and needs a code from the preview of that exact change
 - **Runs:** only `zstd`, and only to open compressed Codex records
-- **Never:** uses the network, changes settings or tests a key it finds
+- **Never:** uses the network, removes or loosens a rule, or tests a key it finds
 
 ## Known limits
+The script can't tell who said yes to a fix. The agent has to ask you, and your agent's own permission prompt is the second check.
+
 The agent judges its own work, and an agent that can run commands can edit its own records. Hiding secrets relies on patterns, so some can be missed.
