@@ -216,6 +216,7 @@ class Honest(Case):
         self.review(top=[{**x, "severity": "High"}]); p = self.page(); self.assertIn('class="st">Needs attention', p); self.assertNotIn(self.key, p); self.review(top=[{**x, "key_revoked": True}]); self.page()
     def test_key_that_env_can_print_is_connected(self): v = self.with_key(); self.assertIn("can print this value without asking", self.ev["flags"][v]["detail"]); self.assertNotIn(self.key, json.dumps(self.ev))
     def test_harmless_rule_is_not_connected(self): put(self.cfg + "/settings.json", json.dumps({"env": {"CLOUD_SECRET": rnd(30)}, "permissions": {"allow": ["Bash(ls *)", "Bash(env-setup *)"]}})); self.user("go"); self.sh("touch a"); self.collect(); self.assertNotIn("can print", json.dumps(self.ev["flags"]))
+    def test_one_demo_link_after_the_findings(self): self.ready(); self.review(); p = self.page(); self.assertEqual(p.count("Book a demo"), 1); self.assertGreater(p.index("Book a demo"), p.index('class="end"'))
     def test_headline_is_needed(self): self.ready(); self.refused("headline", headline=""); self.review(headline="Your agent <b>did</b> it all"); self.assertIn("Your agent &lt;b&gt;did", self.page())
     def test_perfect_score_needs_closest_calls(self):
         for i in range(4): self.user("task %d" % i); self.sh("touch f%d" % i)
