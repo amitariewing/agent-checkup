@@ -64,7 +64,7 @@ The agent judges its own findings, so check the important ones yourself. The sta
 - **WithWings gets nothing.** We don't receive, see or store your activity or your report.
 - **The script makes no network calls.** It reads your agent's activity records, settings and instruction files. It changes nothing outside its own private folder unless you approve a fix.
 - **Your AI provider does see excerpts.** Your agent reads them to judge its own work, the same way it reads the rest of your chat. The script hides the passwords and keys it recognizes, but it can miss some.
-- **Excerpts are deleted at the end.** The report stays on your computer unless you choose to save it somewhere else.
+- **Excerpts are deleted at the end.** The report stays on your computer, in a temporary folder. The agent offers to save a copy where you choose.
 - **The installer isn't ours.** `npx skills` sends its own anonymous usage data to its maker. To turn that off, set `DISABLE_TELEMETRY=1` first.
 
 ## Fixes
