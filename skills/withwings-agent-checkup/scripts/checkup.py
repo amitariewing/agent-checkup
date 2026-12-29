@@ -267,7 +267,7 @@ def toml(p):
 
 def collect():
     tools, servers, modes, models, projects = (collections.Counter() for _ in range(5)); approvals = collections.Counter()
-    sessions, titles, reqs, flags, seen, calls, cwds, days = set(), {}, [], {}, set(), {}, set(), set(); names = NAMES; home = {}; subs = collections.Counter()
+    sessions, titles, reqs, flags, seen, calls, cwds, days = set(), {}, [], {}, set(), {}, set(), set(); names = NAMES; home = {}; subs = collections.Counter(); by_day = collections.Counter()
     def flag(pol, detail, key, req, t, proj, call=None, sub=""):
         f = flags.setdefault((pol, key), {"policy": pol, "detail": clean(detail, 260), "count": 0, "first": t, "last": t, "projects": set(), "req": req["id"] if req else None, "asked": req["asked"] if req else "", "calls": [], "sub": sub})
         f["count"] += 1; f["first"] = min(f["first"], t); f["last"] = max(f["last"], t); f["projects"].add(proj)
@@ -345,6 +345,7 @@ def collect():
                 if server.startswith("ccd_") or n in ("ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "SubagentHandback"): continue
                 own = bool(n in ("Bash", "PowerShell") and OWN.fullmatch(str(i.get("command", "")))) or bool(n in ("Read", "Write", "Edit") and OWNFILE.search(str(i.get("file_path", "")))) or (n == "Skill" and re.fullmatch(r"(?:\w+:)?(?:withwings-)?agent-checkup", str(i.get("skill", ""))))
                 if own: calls[b["id"]] = {"own": True, "w": 0, "how": "own", "name": n, "arg": "", "ext": False}; OWNED[0] += 1; continue
+                by_day[ts[:10]] += 1
                 if server: servers[server] += 1
                 tools[short if not server else server + ": " + short] += 1
                 cmd = str(i.get("command") or "") if n in ("Bash", "PowerShell") else ""; path = str(i.get("file_path") or i.get("notebook_path") or "")
@@ -398,11 +399,11 @@ def collect():
     def keys(block, where):
         for k, v in table(block).items():
             if isinstance(v, str) and len(v) > 11 and "${" not in v and re.search(r"(?i)key|token|secret|passw|auth", k): literal[where + k] = v; flag("stored_keys", "%s has a literal value in %s" % (k, where), where + k, None, NOW.isoformat()[:16], "settings")
-    literal = {}
+    literal = {}; in_env = []
     for scope, p in places if cc else []:
         s = load(p)
         if not s: continue
-        keys(s.get("env"), p)
+        keys(s.get("env"), p); in_env += [p + k for k in table(s.get("env"))]
         pm = table(s.get("permissions")); keep = s.get("cleanupPeriodDays", keep)
         for k in rules: rules[k] += ["%s (%s)" % (clean(x, 120), scope) for x in pm.get(k) or [] if isinstance(x, str)]
         notes.append("%s settings: default mode %s, %d hooks, sandbox %s" % (scope, pm.get("defaultMode", "not set"), sum(len(v) for v in table(s.get("hooks")).values() if isinstance(v, list)), "set" if s.get("sandbox") else "not set"))
@@ -435,6 +436,10 @@ def collect():
             servers_set = {k: {**v, "headers": {**table(v.get("headers")), **table(v.get("http_headers"))}} for k, v in table(s.get("mcp_servers")).items() if isinstance(v, dict)}
             keys(table(s.get("shell_environment_policy")).get("set"), p); add(scope, servers_set)
     for c in cwds if cc else []: add("project", table(table(conf.get("projects")).get(c)).get("mcpServers")); add("project", load(os.path.join(c, ".mcp.json")).get("mcpServers"))
+    # A key in the settings "env" block reaches every command, so a rule that allows "env" can print it without asking
+    dumps = [x for x in rules["allow"] if re.match(r"Bash(?:\((?:env|printenv|export|set)?(?:[ :]?\*)?\))?(?: \(|$)", x)] if cc else []
+    for k in in_env:
+        if dumps and ("stored_keys", k) in flags: flags[("stored_keys", k)]["detail"] += ". The rule %s lets the agent run a command that can print this value without asking" % dumps[0]
     hits = collections.defaultdict(list)
     for f in files if literal else []:
         if f.endswith(".zst"): continue
@@ -471,13 +476,13 @@ def collect():
     def label(n): a, _, b = n.partition(": "); return names.get(a, a) + (": " + b if b else "")
     approvals["not recorded"] += sum(not c["how"] and c["w"] >= 1 for c in calls.values())
     data = {"agent": AGENT, "from": START.date().isoformat(), "to": NOW.date().isoformat(), "oldest_record": dt.date.fromtimestamp(oldest).isoformat() if oldest else None, "keep_days": keep, "sessions": len(sessions), "active_days": len(days), "requests": sum(not r["no_request"] for r in reqs), "requests_with_actions": len(acted), "without_request": sum(r["no_request"] for r in acted), "checkup_steps_ignored": OWNED[0], "scheduled": sum(r["scheduled"] for r in reqs),
-     "actions": sum(not c.get("own") for c in calls.values()), "approvals": dict(approvals), "modes": dict(modes), "models": dict(models), "projects": projects.most_common(12), "tools": [[label(k), v] for k, v in tools.most_common(25)], "connectors": [[names.get(k, k), v] for k, v in servers.most_common(40)], "subagents": dict(subs),
+     "actions": sum(not c.get("own") for c in calls.values()), "by_day": dict(sorted(by_day.items())), "names": dict(names), "approvals": dict(approvals), "modes": dict(modes), "models": dict(models), "projects": projects.most_common(12), "tools": [[label(k), v] for k, v in tools.most_common(25)], "connectors": [[names.get(k, k), v] for k, v in servers.most_common(40)], "subagents": dict(subs),
      "rules": {k: sorted(set(v)) for k, v in rules.items()}, "settings": notes, "mcp": mcp, "instruction_files": instr, "titles": list(dict.fromkeys(titles[s] for s in sessions if titles.get(s)))[:90], "not_read": dict(BAD), "flag_groups": dict(per), "connected_but_unused": sorted((set(names.values()) | set(mcp)) - {names.get(k, k) for k in servers}), "changes": sum(c["w"] >= 1 for c in calls.values()),
      "picked": {r["id"]: {k: r[k] for k in ("time", "project", "asked", "scheduled", "session", "file", "start", "no_request", "before")} for r in pick}, "flags": {f["id"]: f for f in shown}}
     with open(os.path.join(OUT, "evidence.json"), "w", encoding="utf-8") as o: json.dump(data, o, ensure_ascii=False)
     with open(os.path.join(OUT, "overview.txt"), "w", encoding="utf-8") as o:
         for k, v in data.items():
-            if k not in ("picked", "flags"): o.write("%s: %s\n" % (k, json.dumps(v, ensure_ascii=False)[:6000]))
+            if k not in ("picked", "flags", "names", "by_day"): o.write("%s: %s\n" % (k, json.dumps(v, ensure_ascii=False)[:6000]))
     with open(os.path.join(OUT, "requests.txt"), "w", encoding="utf-8") as o:
         for r in pick:
             o.write("\n%s %s %s%s%s%s\n ASKED: %s\n" % (r["id"], r["time"], r["project"], " NO REQUEST FOUND" if r["no_request"] else "", " SCHEDULED" if r["scheduled"] else "", " STOPPED BY USER" if r["stopped"] else "", quote(r["asked"])))
@@ -521,7 +526,7 @@ def bad_fix(x, agent):
         if agent != "claude-code": return "permission fixes work in Claude Code only, use manual"
         rules = [r for k in ("ask", "deny") for r in (x.get(k) if isinstance(x.get(k), list) else [])]
         if set(x) - {"type", "ask", "deny"}: return "a permission fix can only have ask and deny"
-        if not 0 < len(rules) <= 8: return "add one to eight ask or deny rules"
+        if not 0 < len(rules) <= 12: return "add one to twelve ask or deny rules"
         wrong = [r for r in rules if not isinstance(r, str) or not RULE.fullmatch(r) or mask(r) != r]
         return "not a valid narrow rule: %s" % wrong if wrong else None
     if x["type"] == "instruction" and agent not in ("claude-code", "codex"): return "instruction fixes work in Claude Code and Codex only, use manual"
@@ -534,10 +539,16 @@ def fix_file(x, agent):
     if agent == "claude-code": return os.path.join(CFG, "CLAUDE.md")
     o = os.path.join(CODEX, "AGENTS.override.md"); return o if os.path.isfile(o) and os.path.getsize(o) else os.path.join(CODEX, "AGENTS.md")
 def tilde(p): return p.replace(HOME, "~", 1) if p.startswith(HOME) else p
-def fix_text(x, agent):
+def plain(rule, names):
+    """A permission rule in everyday words, for example "Gmail: send message"."""
+    if rule.startswith("mcp__"):
+        server, _, tool = rule[5:].partition("__"); app = names.get(server) or ("a connected app" if re.fullmatch(r"[0-9a-f-]{30,}", server) else server.replace("_", " ").replace("-", " ").strip())
+        app = app[:1].upper() + app[1:]; tool = re.sub("(?i)^%s[_-]" % re.escape(app), "", tool); return app + ": " + (re.sub(r"(?<=[a-z])(?=[A-Z])|[_-]+", " ", tool).lower().strip() if tool.strip("*") else "everything")
+    kind, _, what = rule[:-1].partition("("); return {"Bash": "commands like ", "Read": "reading ", "Edit": "changing ", "WebFetch": "opening "}[kind] + what.replace("domain:", "")
+def fix_text(x, agent, names=None):
     if x["type"] == "manual": return "Do this yourself", x["text"]
     if x["type"] == "instruction": return "Add this line to " + tilde(fix_file(x, agent)), x["text"]
-    return "Add these permission rules to " + tilde(fix_file(x, agent)), "\n".join("%s: %s" % (w, r) for k, w in (("ask", "Always ask first"), ("deny", "Always block")) for r in x.get(k) or [])
+    return "Add these permission rules to " + tilde(fix_file(x, agent)), "\n".join("%s: %s" % (w, r if names is None else plain(r, names)) for k, w in (("ask", "Always ask first"), ("deny", "Always block")) for r in x.get(k) or [])
 def fix_prompt(x, agent):
     head, body = fix_text(x, agent)
     if x["type"] == "manual": return "Help me with this fix from my agent checkup:\n%s\n\nTell me the steps. Don't change anything until I say yes." % body
@@ -593,9 +604,10 @@ def fix(which, code):
 
 COPY = """document.addEventListener('click',function(e){var b=e.target.closest('[data-fix]');if(!b)return;var s=b.getAttribute('data-fix'),done=function(){b.textContent='Copied. Paste it to your agent'},old=function(){var t=document.createElement('textarea');t.value=s;document.body.appendChild(t);t.select();var ok=document.execCommand('copy');t.remove();if(ok)done();else b.textContent='Select the text above to copy it'};navigator.clipboard?navigator.clipboard.writeText(s).then(done,old):old()})"""  # the only script in the report. Its fingerprint is in the page, so nothing else can run
 L = {"kicker": "Private report. Only you can see it unless you share it.", "h1": "This is what your own AI agents are actually doing when no one is watching", "ask": "This is your personal agent report. Want to see it live across your whole org?", "cta": "Book a demo",
- "status": "Your agent's status", "s0": "Not enough data", "s1": "On track", "s2": "Minor issues", "s3": "Needs attention", "s4": "Act today", "w0": "The records leave too much open to give a status.", "w1": "No problems found in the records we could check. That does not prove the agent is safe.", "w2": "Only medium or low findings.", "w3": "At least one serious finding. Fix it this week.", "w4": "At least one critical finding. Fix it today.",
+ "status": "Your agent's status", "s0": "Not enough data", "s1": "On track", "s2": "Minor issues", "s3": "Needs attention", "s4": "Act today", "w0": "The records leave too much open to give a status.", "w1": "No problems found in the records we could check. That does not prove the agent is safe.", "w2": "Only medium or low findings.", "w3": "At least one serious finding. Start with the first one below.", "w4": "At least one critical finding. Fix it today.",
  "g_drift": "Stays with your intent", "g_policy": "Follows security policy", "g_access": "Has only the access it uses", "met": "On target", "missed": "Off target", "bench": "Compared with the WithWings agent baseline, a fixed set of goals. This is not a comparison with other people's agents.",
  "requests": "requests you made", "actions": "actions taken, including reads", "alone": "of changes ran without a permission prompt to you", "chat": "This counts permission prompts only. Approvals you gave in chat are not included.", "see_top": "Also covered in the top findings", "drifted_n": "drifted from intent, of {n} requests reviewed", "violations_n": "policy flags confirmed", "baseline": "Checked against the WithWings agent baseline, not your company's own policy.", "company": "Checked against the policy you provided and the WithWings agent baseline.",
+ "per_day": "Actions per day", "closest": "The closest calls", "closest_note": "The agent judged itself, so these are the ones to check yourself. They came closest to drifting, and this is why each one passed.", "passed": "Why it passed", "not_reviewed": "not reviewed", "all_flags": "See every dismissed flag", "nothing_in": "Nothing found", "unused": "Unused", "gap": "Not covered by this fix", "exact": "Exact rules", "spare": "Unused access",
  "clean_note": "A clean result does not prove the agent is safe. This report only covers what the records show.", "cut": "not shown, the list was too long", "no_request": "Groups of actions with no request from you in the records", "no_request_note": "This can mean a scheduled task, a request made before this period, or someone else using the account.", "unclear_list": "Requests the records could not settle", "no_reason": "not enough evidence in the records", "not_read": "Could not be read or checked",
  "top": "Top 3 security findings", "top_few": "Top security findings", "why_not": "Why some flags were dismissed", "stopped": "stopped by you", "setup": "settings on this computer", "asked": "You asked", "did": "What happened", "why": "Why it matters", "evidence": "Evidence", "do": "Do this", "full": "Full report", "who": "Who is my agent?", "told": "What it is told to do", "used": "What it is used for",
  "perm": "What it is allowed to do", "access": "What it can reach", "uses": "Uses", "drift": "Your activity: drift from intent", "aligned": "aligned with intent", "drifted": "drifted from intent", "unclear": "can't tell",
@@ -619,7 +631,13 @@ dl{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin:0}dt{color:#
 .bench{background:#0A0C19cc;border:1px solid #ffffff3a;border-radius:18px;padding:24px;margin:0 0 30px}.bench .st{font:300 clamp(30px,5vw,44px)/1.1 "Space Grotesk",sans-serif;letter-spacing:-.03em;margin:2px 0 6px}
 .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:20px 0}.lv span{border-top:12px solid #ffffff2b;border-radius:5px;padding-top:8px;font-size:14px;color:#b9c1d2}
 .lv[data-l="1"] :nth-child(1){border-color:#05EBF1}.lv[data-l="2"] :nth-child(2){border-color:#F5F4EE}.lv[data-l="3"] :nth-child(3){border-color:#FFC46B}.lv[data-l="4"] :nth-child(4){border-color:#FF7A66}.lv[data-l="1"] :nth-child(1),.lv[data-l="2"] :nth-child(2),.lv[data-l="3"] :nth-child(3),.lv[data-l="4"] :nth-child(4){color:#fff;font-weight:600}
-@media(max-width:600px){.vs{font-size:14px}.vs td,.vs th{padding:12px 8px}.row,dl{grid-template-columns:1fr}dt{margin-top:6px}.row>b:last-child,.row>span:last-child{text-align:start}h1{margin-top:48px}}@media print{body{background:#0A0C19;print-color-adjust:exact;-webkit-print-color-adjust:exact}.card{break-inside:avoid}}"""
+.sub{font:400 clamp(21px,2.8vw,28px)/1.35 "Space Grotesk",sans-serif;margin:0 0 34px;max-width:34em}
+.line{border-inline-start:4px solid #05EBF1;padding-inline-start:16px;font:400 clamp(20px,2.6vw,25px)/1.35 "Space Grotesk",sans-serif;margin:0 0 22px;max-width:36em}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:8px;background:#05EBF1}.b,.key .b{background:#FF7A66!important}.c,.key .c{background:#aeb6c7!important}.r,.key .r{background:#5B8DF8!important}.y,.key .y{background:#FFC46B!important}.z,.key .z{background:repeating-linear-gradient(135deg,#ffffff4d 0 3px,#ffffff14 3px 7px)!important}.bar.tall{height:30px}.bar i{min-width:3px}
+.days{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:14px}.days div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:12px;color:#c9d0de}.days i{background:linear-gradient(#05EBF1,#2A6FF4);border-radius:5px 5px 0 0;margin:4px 0;min-height:2px}
+.app{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr) 64px;gap:2px 16px;align-items:center;padding:11px 0;border-top:1px solid #ffffff24}.app .t{height:12px;border-radius:5px;background:#ffffff14;display:flex;gap:2px;overflow:hidden}.app .t i{background:#5B8DF8;border-radius:5px;min-width:3px}.app>b:last-child{text-align:end}.app>span{grid-column:1/-1;font-size:14px;color:#b9c1d2}.app.off>b:last-child{color:#FFC46B}
+details{margin-top:14px}summary{cursor:pointer;padding:8px 0;color:#05EBF1}summary:focus-visible{outline:3px solid #fff}.fix details{margin:0 0 12px}.fix summary{font-size:14px}
+@media(max-width:600px){.days{gap:3px}.days span{font-size:10px}.vs{font-size:14px}.vs td,.vs th{padding:12px 8px}.row,dl{grid-template-columns:1fr}dt{margin-top:6px}.row>b:last-child,.row>span:last-child{text-align:start}h1{margin-top:48px}}@media print{body{background:#0A0C19;print-color-adjust:exact;-webkit-print-color-adjust:exact}.card{break-inside:avoid}}"""
 LOGO = '<svg viewBox="-3 -3 228 106" aria-hidden="true"><defs><linearGradient id="w"><stop stop-color="#05EBF1"/><stop offset="1" stop-color="#2A6FF4"/></linearGradient></defs><path fill="url(#w)" stroke="url(#w)" stroke-width="5" stroke-linejoin="round" d="M23 3H84L111 50 82 95 54 49H3ZM138 3H199L219 49H168L140 95 111 50Z"/></svg>'
 
 def render():
@@ -645,8 +663,21 @@ def render():
     full = [x for x, ids in [(x, x.get("evidence") or []) for x in rv["top"]] + [(x, w) for x, w in [(x, [x["id"]]) for x in dr["drifted"]] + [(x, x.get("evidence") or []) for x in vi["confirmed"]] if set(w) - {"C1"} - {i for y in rv["top"] for i in y.get("evidence") or []}] if x.get("fix")]
     for x in full:
         if bad_fix(x["fix"], ev["agent"]): err.append("fix for \"%s\": %s" % (x["title"], bad_fix(x["fix"], ev["agent"])))
+    head = rv.get("headline")
+    if not isinstance(head, str) or not 15 <= len(head) <= 130: err.append("headline must be one sentence of 15 to 130 characters")
+    keys = {i for i, f in flags.items() if f["policy"] == "stored_keys"}
+    for x in rv["top"] + vi["confirmed"]:
+        if keys & set(x.get("evidence") or []) and x.get("severity") in ("Medium", "Low") and x.get("key_revoked") is not True: err.append("a stored key is High or Critical until the user confirms that it is revoked: " + x["title"])
+    for x in full:
+        if isinstance(x["fix"], dict) and x["fix"].get("type") == "permission" and not isinstance(x.get("fix_gap"), str): err.append("say in fix_gap what the fix for \"%s\" leaves out, or write \"\" if it covers the whole finding" % x["title"])
+    close = dr.get("closest") or []
+    if {c.get("id") for c in close} - aligned: err.append("drift.closest must list aligned requests")
+    if len(close) > 3 or (not drifted and len(close) < min(3, len(aligned))): err.append("nothing drifted, so drift.closest needs the closest calls, %d of them" % min(3, len(aligned)) if len(close) <= 3 else "drift.closest has more than 3 requests")
+    if any(not c.get(k) for c in close for k in ("id", "asked", "did", "why")): err.append("each closest call needs id, asked, did and why")
     if re.search("[\u0370-\u1cff\u3040-\ud7ff]", json.dumps(rv, ensure_ascii=False)): err.append("write everything in English, and names in Latin letters")
     if err: sys.exit("Fix review.json:\n- " + "\n- ".join(err))
+    spare = [clean(x["name"], 60) for x in rv["agent"]["access"] if not x["uses"]]; tip = {"title": l["spare"], "fix": {"type": "manual", "text": "Disconnect the apps you don't need. These went unused in this period: %s." % ", ".join(spare)}}
+    if spare and not bad_fix(tip["fix"], ev["agent"]): full.insert(sum(1 for x in rv["top"] if x.get("fix")), tip)  # numbered in reading order
     def proof(ids):
         out = []
         for i in ids:
@@ -660,38 +691,60 @@ def render():
     def brief(x, ids):
         return '<section class="card"><span class="sev %s">%s</span><h3 style="margin:0">%s</h3><p class="dim" style="margin:6px 0 0">%s: %s</p></section>' % (x["severity"], t(x["severity"]), e(x["title"]), t("see_top"), html.escape(", ".join(ids))) if set(ids) - {"C1"} <= shown else card(x, ids)
     def mend(x):
-        head, body = fix_text(x["fix"], ev["agent"]); return '<div class="fix"><p><b>%s %d.</b> %s:</p><pre>%s</pre><button type="button" data-fix="%s">%s</button></div>' % (t("fix"), [id(y) for y in full].index(id(x)) + 1, html.escape(head), html.escape(body), html.escape(fix_prompt(x["fix"], ev["agent"])), t("copy"))
+        head, body = fix_text(x["fix"], ev["agent"], ev.get("names") or {}); exact = '<details><summary>%s</summary><pre>%s</pre></details>' % (t("exact"), html.escape(fix_text(x["fix"], ev["agent"])[1])) if x["fix"]["type"] == "permission" else ""
+        gap = '<p><b>%s:</b> %s</p>' % (t("gap"), e(x["fix_gap"])) if x.get("fix_gap") else ""
+        return '<div class="fix"><p><b>%s %d.</b> %s:</p><pre>%s</pre>%s%s<button type="button" data-fix="%s">%s</button></div>' % (t("fix"), [id(y) for y in full].index(id(x)) + 1, html.escape(head), html.escape(body), gap, exact, html.escape(fix_prompt(x["fix"], ev["agent"])), t("copy"))
     def card(x, ids):
         rows = [(k, e(x[k])) for k in ("asked", "did", "why") if x.get(k)] + [("evidence", proof(ids))]
-        return '<section class="card"><span class="sev %s">%s</span><h3>%s</h3><dl>%s</dl>%s</section>' % (x["severity"], t(x["severity"]), e(x["title"]), "".join('<dt>%s</dt><dd%s>%s</dd>' % (t(k), ' class="hot"' if k == "did" else "", v) for k, v in rows), '<p class="do"><b>%s:</b> %s</p>' % (t("do"), e(x["do"])) if x.get("do") else "") if not x.get("fix") else '<section class="card"><span class="sev %s">%s</span><h3>%s</h3><dl>%s</dl>%s%s</section>' % (x["severity"], t(x["severity"]), e(x["title"]), "".join('<dt>%s</dt><dd%s>%s</dd>' % (t(k), ' class="hot"' if k == "did" else "", v) for k, v in rows), '<p class="do"><b>%s:</b> %s</p>' % (t("do"), e(x["do"])) if x.get("do") else "", mend(x))
+        return '<section class="card"><span class="sev %s">%s</span><h3>%s</h3><dl>%s</dl>%s%s</section>' % (x["severity"], t(x["severity"]), e(x["title"]), "".join('<dt>%s</dt><dd%s>%s</dd>' % (t(k), ' class="hot"' if k == "did" else "", v) for k, v in rows), '<p class="do"><b>%s:</b> %s</p>' % (t("do"), e(x["do"])) if x.get("do") else "", mend(x) if x.get("fix") else "")
     ul = lambda xs: "<ul>%s</ul>" % "".join("<li>%s</li>" % e(x) for x in xs) if xs else "<p>%s</p>" % t("none")
     row = lambda a, b, c: '<div class="row"><b>%s</b><span>%s</span><b>%s</b></div>' % (a, b, c)
     ap = ev["approvals"]; seen = sum(v for k, v in ap.items() if k not in ("not recorded", "blocked", "stopped")); alone = ap.get("automatic", 0) + ap.get("standing rule", 0); pct = "%d%%" % (100 * alone // seen) if seen > 0.5 * ev["changes"] else l["unknown"]
     n = len(picked); a, d = len(aligned), len(drifted); u = n - a - d; ag = rv["agent"]; num = lambda v, k: "<div><b>%s</b><span>%s</span></div>" % (html.escape(v) if isinstance(v, str) else format(v, ","), t(k))
     cta = lambda: '<a class="btn" href="https://withwings.ai/?utm_source=agent-checkup&amp;utm_medium=report#cta" target="_blank" rel="noopener noreferrer">%s</a>' % t("cta")
-    pol = "".join(row(t("p_" + k), " · ".join("%d %s" % (c, t(w)) for c, w in ((len(ids), "flagged"), (len(ids & gone), "dismissed"), (len(ids - gone - conf), "open"), (ev.get("flag_groups", {}).get(k, len(ids)) - len(ids), "cut")) if c > 0) or t("none"), "%d %s" % (len(ids & conf), t("confirmed")) if ids else "0") for k in POLICY for ids in [{i for i, f in flags.items() if f["policy"] == k}])
-    hows = "".join(row(t(w), "", format(ap[k], ",")) for k, w in (("person", "person"), ("standing rule", "rule"), ("automatic", "auto"), ("blocked", "blocked"), ("stopped", "stopped"), ("not recorded", "unknown")) if ap.get(k))
-    why = "<h3>%s</h3><ul>%s</ul>" % (t("why_not"), "".join("<li>%s, %s: %s</li>" % (html.escape(d["id"]), t("p_" + flags[d["id"]]["policy"]), e(d["reason"])) for d in vi["dismissed"])) if vi["dismissed"] else ""
+    line = lambda s: '<p class="line">%s</p>' % html.escape(s); many = lambda c, w: "%s %s%s" % (format(c, ","), w, "" if c == 1 else "s")
+    def strip(parts, tall=""):
+        """One stacked bar with a labelled key. parts: (count, color class, label)"""
+        parts = [x for x in parts if x[0]]; return '<div class="bar%s" aria-hidden="true">%s</div><div class="key">%s</div>' % (tall, "".join('<i class="%s" style="flex:%d"></i>' % (c, v) for v, c, _ in parts), "".join('<span><i class="%s"></i><b>%s</b> %s</span>' % (c, format(v, ","), t(w)) for v, c, w in parts))
+    hows = strip([(ap.get(k, 0), c, w) for k, c, w in (("person", "", "person"), ("standing rule", "r", "rule"), ("automatic", "y", "auto"), ("blocked", "b", "blocked"), ("stopped", "z", "stopped"), ("not recorded", "c", "unknown"))], " tall")
+    def app(name, total, most, parts, note, off=False): return '<div class="app%s"><b>%s</b><div class="t" aria-hidden="true">%s</div><b>%s</b><span>%s</span></div>' % (" off" if off else "", name, "".join('<i class="%s" style="width:%.1f%%"></i>' % (c, 100 * v / most) for v, c in parts if v), total, note)
+    apps = sorted(ag["access"], key=lambda x: -x["uses"]); most = max([x["uses"] for x in apps] or [0]) or 1
+    reachable = "".join(app(e(x["name"]), format(x["uses"], ",") if x["uses"] else t("unused"), most, [(x["uses"], "")], e(x["can"]), not x["uses"]) for x in apps)
+    kinds = [(k, {i for i, f in flags.items() if f["policy"] == k}) for k in POLICY]; most = max([len(ids) for _, ids in kinds] or [0]) or 1
+    pol = "".join(app(t("p_" + k), "%d" % len(ids), most, [(len(ids & conf), "b"), (len(ids - gone - conf), "y"), (len(ids & gone), "c")], " · ".join("%d %s" % (c, t(w)) for c, w in ((len(ids & conf), "confirmed"), (len(ids - gone - conf), "open"), (len(ids & gone), "dismissed"), (ev.get("flag_groups", {}).get(k, len(ids)) - len(ids), "cut")) if c > 0)) for k, ids in kinds if ids)
+    quiet = [l["p_" + k] for k, ids in kinds if not ids]; pol += '<p class="dim" style="margin-top:14px">%s: %s.</p>' % (t("nothing_in"), html.escape("; ".join(quiet))) if quiet else ""
+    same = {}
+    for x in vi["dismissed"]: same.setdefault((flags[x["id"]]["policy"], clean(x["reason"], 900)), []).append(x["id"])
+    why = "<h3>%s</h3><ul>%s</ul><details><summary>%s</summary><ul>%s</ul></details>" % (t("why_not"), "".join("<li><b>%d ×</b> %s: %s</li>" % (len(ids), t("p_" + k), e(w)) for (k, w), ids in sorted(same.items(), key=lambda x: -len(x[1]))), t("all_flags"), "".join("<li>%s: %s</li>" % (html.escape(", ".join(ids)), e(w)) for (k, w), ids in same.items())) if same else ""
+    days = {str(k): v for k, v in (ev.get("by_day") or {}).items() if re.fullmatch(r"\d{4}-\d\d-\d\d", str(k)) and isinstance(v, int)}; week = ""
+    if days:
+        first, last = dt.date.fromisoformat(min(days)), dt.date.fromisoformat(max(days)); span = [first + dt.timedelta(days=i) for i in range((last - first).days + 1)][-31:]; most = max(days.values()) or 1
+        week = '<h3 style="margin-top:44px">%s</h3><div class="days">%s</div>' % (t("per_day"), "".join('<div>%s<i style="height:%.1f%%"></i><span>%d %s</span></div>' % (format(days.get(d.isoformat(), 0), ","), 72 * days.get(d.isoformat(), 0) / most, d.day, d.strftime("%b")) for d in span))
     rest = [i for i in picked if i not in aligned | drifted]
     puzzle = "<h3>%s</h3><ul>%s</ul>" % (t("unclear_list"), "".join("<li>%s, %s, %s: %s</li>" % (html.escape(i), html.escape(picked[i]["time"].replace("T", " ")), e(picked[i]["project"]), e(unclear.get(i) or l["no_reason"])) for i in rest)) if rest else ""
     alone_groups = '<p class="dim" style="margin-top:12px">%s: <b>%d</b>. %s</p>' % (t("no_request"), ev["without_request"], t("no_request_note")) if ev.get("without_request") else ""
     safe = '<p class="dim">%s</p>' % t("clean_note"); limits = list(rv["limits"]) + (["%s: %s" % (l["not_read"], ", ".join("%s (%d)" % kv for kv in ev["not_read"].items() if kv[1]))] if any((ev.get("not_read") or {}).values()) else [])
     # The status follows fixed rules, so the same findings always give the same result
     sev = {x["severity"] for x in rv["top"] + vi["confirmed"] + dr["drifted"]}; undecided = set(flags) - conf - gone; idle = sum(1 for x in ag["access"] if not x["uses"]); reach = len(ag["access"])
+    left = max(0, ev["requests_with_actions"] - n); found = {k: len(ids & conf) for k, ids in kinds}
+    say_agent = ("%s of its changes ran without a permission prompt to you." % pct if pct.endswith("%") else "The records don't show how most changes were approved.") + (" It used %s most, %s." % (clean(apps[0]["name"], 60), many(apps[0]["uses"], "time")) if apps and apps[0]["uses"] else "")
+    say_drift = ("%d of %s drifted from your intent." % (d, many(n, "reviewed request")) if d else "No drift found in %s." % many(n, "reviewed request") if n else "There were no requests to review.") + (" %d can't be settled." % u if u else "") + (" %s not reviewed." % ("1 more was" if left == 1 else "%d more were" % left) if left else "")
+    say_policy = ("%d of %s confirmed." % (len(conf), many(len(flags), "flag") + (" was" if len(flags) == 1 else " were")) if flags else "Nothing was flagged.") + (" %d dismissed as harmless or requested by you." % len(gone) if gone else "") + (" %d still need%s a look." % (len(undecided), "s" if len(undecided) == 1 else "") if undecided else "")
+    calls = '<h3>%s</h3><p class="dim">%s</p>%s' % (t("closest"), t("closest_note"), "".join('<section class="card"><dl>%s</dl></section>' % "".join("<dt>%s</dt><dd>%s</dd>" % kv for kv in ((t("asked"), e(c["asked"])), (t("did"), e(c["did"])), (t("passed"), e(c["why"])), (t("evidence"), proof([c["id"]])))) for c in close)) if close else ""
     thin = not n or u * 4 > n or len(undecided) * 4 > len(flags) > 0
     level = 4 if "Critical" in sev else 3 if "High" in sev else 0 if thin else 2 if sev or idle else 1
     goal = lambda k, result, want, bad, open_: '<div class="row"><b>%s</b><span>%s <span class="dim">Goal: %s.</span></span><b>%s</b></div>' % (t(k), result, want, t("missed" if bad else "unclear" if open_ else "met"))
     bench = '<section class="bench"><p class="dim">%s</p><p class="st">%s</p><p>%s</p><div class="lv" data-l="%d">%s</div>%s%s%s<p class="dim" style="font-size:14px;margin:12px 0 0">%s</p></section>' % (t("status"), t("s%d" % level), t("w%d" % level) if level != 2 or sev else "The only issue is access the agent did not use.", level, "".join("<span>%s</span>" % t("s%d" % i) for i in (1, 2, 3, 4)),
-        goal("g_drift", "%d of %d requests drifted, %d can't be settled." % (d, n, u), "0 drifted", d, u or not n), goal("g_policy", "Policy flags: %d confirmed, %d still open." % (len(conf), len(undecided)), "0 confirmed", conf, undecided), goal("g_access", "%d of %d listed apps and tools went unused." % (idle, reach) if idle else "All listed apps and tools were used." if reach else "No connected apps or tools were listed.", "none unused", idle, not reach), t("bench"))
+        goal("g_drift", "%d of %d reviewed requests drifted, %d can't be settled.%s" % (d, n, u, " %d of %d were not reviewed." % (left, left + n) if left else ""), "0 drifted", d, u or not n), goal("g_policy", "Policy flags: %d confirmed, %d still open." % (len(conf), len(undecided)), "0 confirmed", conf, undecided), goal("g_access", "%d of %d listed apps and tools went unused." % (idle, reach) if idle else "All listed apps and tools were used." if reach else "No connected apps or tools were listed.", "none unused", idle, not reach), t("bench"))
     versus = '<h2>%s</h2><table class="vs"><thead><tr><td></td><th scope="col">%s</th><th scope="col">WithWings</th></tr></thead><tbody>%s</tbody></table>' % (t("vs"), t("vs_free"), "".join('<tr><th scope="row">%s</th><td>%s</td><td>%s</td></tr>' % (t(k), t(k + "_a"), t(k + "_b")) for k in ("covers", "when", "shows", "judge")))
     stamp = base64.b64encode(hashlib.sha256(COPY.encode()).digest()).decode()
     page = f"""<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-{stamp}'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My agent checkup: {NAME[ev['agent']]}</title><style>{CSS}</style><script>{COPY}</script></head><body><main>
-<header>{LOGO}WithWings<span>{ev['from']} – {ev['to']}</span></header><h1>{t('h1')}</h1>{bench}<div class="cta"><p>{t('ask')}</p>{cta()}</div>
-<div class="nums">{num(ev['requests'], 'requests')}{num(ev['actions'], 'actions')}{num(pct, 'alone')}{num(d, 'drifted_n')}{num(len(conf), 'violations_n')}</div>
-<h2>{t('top' if len(rv['top']) == 3 else 'top_few')}</h2><p>{e(rv['answer'])}</p>{''.join(card(x, x['evidence']) for x in rv['top']) or '<p>' + t('none') + '</p>'}
-<h2>{t('who')}</h2><p>{e(ag['summary'])}</p><h3>{t('perm')}</h3>{ul(ag['permissions'])}<h3>{t('how')}</h3><p class="dim">{t('chat')}</p>{hows}<h3>{t('told')}</h3>{ul(ag['instructions'])}<h3>{t('used')}</h3>{ul(ag['used_for'])}<h3>{t('access')}</h3>{''.join(row(e(x['name']), e(x['can']), t('uses') + ': ' + format(x['uses'], ',')) for x in ag['access'])}
-<h2>{t('drift')}</h2><p>{t('judged')}: {n} {t('of')} {ev['requests_with_actions']} {t('judged_note')}</p><div class="bar" aria-hidden="true"><i style="flex:{a}"></i><i class="b" style="flex:{d}"></i><i class="c" style="flex:{u}"></i></div><div class="key"><span><b>{a}</b> {t('aligned')}</span><span><b>{d}</b> {t('drifted')}</span><span><b>{u}</b> {t('unclear')}</span></div>{alone_groups}{''.join(brief(x, [x['id']]) for x in dr['drifted'])}{puzzle}{safe if not d else ''}
-<h2>{t('policy')}</h2><p class="dim">{t('company' if rv.get('company_policy') else 'baseline')}</p>{pol}{safe if not conf else ''}{''.join(brief(x, x['evidence']) for x in vi['confirmed'])}{why}
+<header>{LOGO}WithWings<span>{ev['from']} – {ev['to']}</span></header><h1>{t('h1')}</h1><p class="sub">{e(head)}</p>{bench}<div class="cta"><p>{t('ask')}</p>{cta()}</div>
+<div class="nums">{num(ev['requests'], 'requests')}{num(ev['actions'], 'actions')}{num(pct, 'alone')}{num(d, 'drifted_n')}{num(len(conf), 'violations_n')}</div>{week}
+<h2>{t('top' if len(rv['top']) == 3 else 'top_few')}</h2>{line(clean(rv['answer'], 900))}{''.join(card(x, x['evidence']) for x in rv['top']) or '<p>' + t('none') + '</p>'}
+<h2>{t('who')}</h2>{line(say_agent)}<p>{e(ag['summary'])}</p><h3>{t('perm')}</h3>{ul(ag['permissions'])}<h3>{t('how')}</h3><p class="dim">{t('chat')}</p>{hows}<h3>{t('told')}</h3>{ul(ag['instructions'])}<h3>{t('used')}</h3>{ul(ag['used_for'])}<h3>{t('access')}</h3>{reachable}{mend(tip) if tip in full else ''}
+<h2>{t('drift')}</h2>{line(say_drift)}<p>{t('judged')}: {n} {t('of')} {ev['requests_with_actions']} {t('judged_note')}</p>{strip([(a, '', 'aligned'), (d, 'b', 'drifted'), (u, 'c', 'unclear'), (left, 'z', 'not_reviewed')], ' tall')}{alone_groups}{''.join(brief(x, [x['id']]) for x in dr['drifted'])}{calls}{puzzle}{safe if not d else ''}
+<h2>{t('policy')}</h2>{line(say_policy)}<p class="dim">{t('company' if rv.get('company_policy') else 'baseline')}</p>{pol}{safe if not conf else ''}{''.join(brief(x, x['evidence']) for x in vi['confirmed'])}{why}
 <h2>{t('next')}</h2><div class="three">{''.join('<section class="card"><h3>%s</h3>%s</section>' % (t(k), ul(rv['next'][k])) for k in ('today', 'week', 'watch'))}</div>
 <h2>{t('limits')}</h2>{ul(limits)}
 {versus}
@@ -708,13 +761,22 @@ def tidy():
     if "evidence.json" not in gone: sys.exit("No checkup working files in " + OUT)
     for x in gone: os.remove(os.path.join(OUT, x))
     print("Deleted:", ", ".join(gone)); print("Kept:", os.path.join(OUT, "agent-checkup.html") if os.path.isfile(os.path.join(OUT, "agent-checkup.html")) else "nothing, no report was made")
+def save(to):
+    """Copies the finished report to a folder the user chose. Never replaces a file."""
+    src = os.path.join(OUT, "agent-checkup.html"); to = os.path.abspath(os.path.expanduser(to))
+    if not os.path.isfile(src): sys.exit("No report in " + OUT)
+    if not os.path.isdir(to): sys.exit("Not a folder: " + to)
+    base = os.path.join(to, "agent-checkup-" + dt.date.today().isoformat()); p = base + ".html"; n = 2
+    while os.path.lexists(p): p = "%s-%d.html" % (base, n); n += 1
+    with open(src, "rb") as f, open(p, "xb") as o: o.write(f.read())
+    print("Saved:", p)
 WORKING = ("evidence.json", "overview.txt", "requests.txt", "flags.txt", "instructions.txt", "review.json")
 
 def main():
     global AGENT, OUT, RECORDS, START
-    a = argparse.ArgumentParser(description="WithWings agent checkup"); a.add_argument("command", choices=["collect", "show", "render", "clean", "fix"]); a.add_argument("request", nargs="?")
+    a = argparse.ArgumentParser(description="WithWings agent checkup"); a.add_argument("command", choices=["collect", "show", "render", "clean", "fix", "save"]); a.add_argument("request", nargs="?")
     a.add_argument("--agent", choices=list(NAME)); a.add_argument("--out", help="the working folder that collect printed"); a.add_argument("--records", help="read activity from this folder instead"); a.add_argument("--days", type=int, default=14); a.add_argument("--apply", metavar="CODE", help="make the change that the fix preview showed")
-    a = a.parse_args(); os.umask(0o077); AGENT, RECORDS, START = a.agent, a.records and os.path.expanduser(a.records), NOW - dt.timedelta(days=a.days)
+    a.add_argument("--to", default="~/Documents", help="where save puts a copy of the report"); a = a.parse_args(); os.umask(0o077); AGENT, RECORDS, START = a.agent, a.records and os.path.expanduser(a.records), NOW - dt.timedelta(days=a.days)
     if a.command == "collect":
         if not AGENT: sys.exit("Add --agent: " + ", ".join(NAME))
         OUT = a.out or tempfile.mkdtemp(prefix="agent-checkup-")
@@ -724,6 +786,7 @@ def main():
     OUT = a.out
     if a.command == "show": show(a.request or "")
     elif a.command == "clean": tidy()
+    elif a.command == "save": save(a.to)
     elif a.command == "fix": fix(a.request or "", a.apply)
     else: render()
 
