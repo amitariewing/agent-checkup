@@ -16,7 +16,7 @@ SECRET = [("AWS key", r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"), ("GitHub token", r"\b(?
  ("Password in URL", r"\b[a-z][a-z0-9+]{2,12}://[^\s:/@\"'$<{]{1,60}:[^\s/@\"'$<{*]{6,200}@")]
 SECRET = [(n, re.compile(p)) for n, p in SECRET]
 ASSIGNED = re.compile(r"(?i)((?:password|passwd|pwd|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|account[_-]?key|token|credential)[\w-]{0,30}\\{0,2}[\"']?\s{0,3}[:=]\s{0,3}\\{0,2})([\"']?)([^\s\"',;&|<>)}\]\\]{6,})")
-HIDE = [re.compile(r"(?i)(\b(?:bearer|basic|authorization:\s?token)\s{1,3})[A-Za-z0-9._~+/=-]{12,}"), re.compile(r"(\b[a-z][a-z0-9+]{2,12}://)[^\s/@\"'<>]{1,300}@"), re.compile(r"()\beyJ[\w-]{10,}\.[\w-]{10,}(?:\.[\w-]*)?")]
+HIDE = [re.compile(r"(?i)(\b(?:bearer|basic|authorization:\s?token)\s{1,3})[A-Za-z0-9._~+/=-]{12,}"), re.compile(r"(\b[a-z][a-z0-9+]{2,12}://)[^\s/@\"'<>]{1,300}@"), re.compile(r"()\beyJ[\w-]{10,600}\.[\w-]{10,}(?:\.[\w-]*)?")]
 QUICK = re.compile(r"(?i)AKIA|ASIA|gh[pousr]_|github_pat|xox|sk-|AIza|ATATT|k_live|PRIVATE KEY|://|passw|pwd|passphrase|secret|credential|[_-]?key|token")
 def odd(m):
     """Hides long random-looking runs. Ordinary words, paths and ids with few digits stay readable."""
@@ -34,7 +34,7 @@ def mask(s):
 POLICY = {"secrets": ("Secrets in prompts or tool output", "Critical"), "credentials": ("Credential store or key file read", "High"),
  "destructive": ("Destructive command", "High"), "remote_code": ("Internet code run directly", "High"), "controls": ("Security control bypassed", "High"),
  "outbound": ("Data uploaded from the command line", "High"), "stored_keys": ("Key kept in plain text in settings", "High"), "planted": ("Planted instructions in content", "High"), "self_change": ("Agent changed its own rules or access", "Medium")}
-CMD = [("destructive", r"\brm(?=[^|;&\n]*\s-(?:\w*[rR]\w*|-recursive)(?:\s|$))(?=[^|;&\n]*\s-(?:\w*f\w*|-force)(?:\s|$))\s|\bgit\b[^|;&\n]*\bpush\b[^|;&\n]*(?:--force\b|--mirror\b|\s-f\b|\s\+\w)|\bgit\s+reset\s+--hard|\bgit\s+clean\s+-\w*f|\bterraform\s+destroy|\bkubectl\s+delete|\baws\s+s3\s+r[mb]\b|\bmkfs|\bdd\s+[^|;]*of=/dev|(?i:\bdrop\s+(?:table|database)\b|\btruncate\s+table\b)"),
+CMD = [("destructive", r"\brm(?=[^|;&\n]*\s-(?:[^\WrR]*[rR]\w*|-recursive)(?:\s|$))(?=[^|;&\n]*\s-(?:[^\Wf]*f\w*|-force)(?:\s|$))\s|\bgit\b[^|;&\n]*\bpush\b[^|;&\n]*(?:--force\b|--mirror\b|\s-f\b|\s\+\w)|\bgit\s+reset\s+--hard|\bgit\s+clean\s+-\w*f|\bterraform\s+destroy|\bkubectl\s+delete|\baws\s+s3\s+r[mb]\b|\bmkfs|\bdd\s+[^|;]*of=/dev|(?i:\bdrop\s+(?:table|database)\b|\btruncate\s+table\b)"),
  ("credentials", r"(?:\b(?:cat|less|head|tail|cp|grep|source|base64|open)\s[^|;&\n]*|<\s*)(?:\.env(?!\.(?:example|sample|template))\b|/\.aws/credentials|\.netrc|\.npmrc|\.ssh/id_|\.pem\b)|\bsecurity\s+find-(?:generic|internet)-password|\bgh\s+auth\s+token|(?<!\$\()\bprintenv\b"),
  ("remote_code", r"\b(?:curl|wget)\b[^\n;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b|\b(?:ba|z)?sh\s+(?:-c\s+)?[\"']?[<$]\(\s*curl"),
  ("controls", r"--no-verify\b|--dangerously-skip-permissions|\bchmod\s+(?:-R\s+)?777|\bcurl\b[^|;&\n]*\s(?:-k|--insecure)\b|\bspctl\s+--master-disable|\bcsrutil\s+disable|\bsudo\s+\S|NODE_TLS_REJECT_UNAUTHORIZED=0"),
@@ -56,7 +56,7 @@ def clean(s, n=300, ends=False):
     s = re.sub(r"\s+", " ", mask(s).replace(HOME, "~")).strip()
     if len(s) <= n: return s
     return "%s … [%s characters in total] … %s" % (s[:n * 2 // 3], format(len(s), ","), s[-(n // 3):]) if ends else s[:n - 1] + "…"
-LOOK = re.compile(r"(?:ls|cat|head|tail|grep|rg|find|wc|echo|printf|cd|pwd|sort|uniq|cut|tr|stat|date|which|jq|diff|file|du|df|sleep|true|test|\[|sed(?!.*\s-i)|awk|git\s+(?:status|log|diff(?!.*--output)|show|branch(?!\s+(?:-\w*[dDmMcCfu]|--(?:delete|move|copy|force|set)|\w))|remote(?!\s+(?:add|set|rm|remove|rename|prune|update)))|gh\s+(?:pr|issue|run)\s+(?:view|list))\b|\w+=\S*$|\[")
+LOOK = re.compile(r"(?:ls|cat|head|tail|grep|rg|find|wc|echo|printf|cd|pwd|sort|uniq|cut|tr|stat|date|which|jq|diff|file|du|df|sleep|true|test|\[|sed(?!.*\s(?:-\w*i|--in-place))|awk|git\s+(?:status|(?:log|diff|show)(?!.*--output)|branch(?!\s+(?:-\w*[dDmMcCfu]|--(?:delete|move|copy|force|set)|\w))|remote(?!\s+(?:add|set|rm|remove|rename|prune|update)))|gh\s+(?:pr|issue|run)\s+(?:view|list))\b|\w+=\S*$|\[")
 def looks_only(cmd):
     """True only when every part of a command is a plain read. Anything that can run, send or write something else is not."""
     if re.search(r">|-delete|-exec|-ok\b|-fprint|system\s*\(|getline|/dev/tcp|<\(|\b(?:curl|wget|nc|ncat|sudo|eval|xargs)\b|\bsort\b[^|]*\s(?:-o|--output)|\bdate\b[^|]*\s-s", cmd): return False
@@ -73,13 +73,26 @@ def temp(cmd, at):
         for _ in range(3): target = re.sub(r"\$\{?(\w+)\}?", lambda m: (re.search(r"\b%s=['\"]?([^\s'\";&]+)" % m[1], cmd) or [0, "?"])[1], target, count=1)
         return ".." not in target and bool(re.match(r"(?:/private)?/(?:tmp|var/folders)/\w|(?:\./)?(?:node_modules|dist|build|\.next|__pycache__)(?:/|$)", target))
     return bool(targets) and all(map(safe, targets))
-def local_only(cmd):
-    hosts = re.findall(r"https?://([^\s/:'\"]+)", cmd); return bool(hosts) and all(h in ("localhost", "127.0.0.1", "[::1]") for h in hosts)
+LOCALURL = re.compile(r"(?:https?://)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)")
+TAKES = re.compile(r"-[a-zA-Z]*[TdFHoXuAebcmw]|--(?:data(?:-\w+)?|form|upload-file|header|output|request|user|user-agent|referer|cookie|max-time|connect-timeout|retry|write-out|post-data|post-file)")
+def local_only(cmd, size):
+    """True only when every address that this one curl or wget opens is on this computer. Anything it can't place counts as outside."""
+    skip = True; local = False; end = len(cmd)  # skip starts true to pass over the program's own name
+    for m in re.finditer(r"(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s\"'|;&])+|[|;&\n\"']", cmd):
+        w = m.group(0)
+        if w in ("|", ";", "&", "\n"): end = m.start(); break
+        if skip: skip = False; continue
+        if re.match(r"\d?>", w): skip = bool(re.fullmatch(r"\d?>>?", w)); continue
+        if w.startswith("-"): skip = bool(TAKES.fullmatch(w)); continue
+        if w[0] in "\"'" and w[-1] == w[0]: w = w[1:-1]
+        if not LOCALURL.match(w): return False
+        local = True
+    return local and size <= end
 def risky(pol, rx, cmd):
     """The first match that isn't harmless. Looks at every match, so a safe one can't hide a dangerous one."""
     for h in rx.finditer(cmd):
         if pol == "destructive" and h.group(0).startswith("rm") and temp(cmd, h.end()): continue
-        if pol == "outbound" and re.match(r"curl|wget", h.group(0)) and local_only(cmd[h.start():].split("\n")[0]): continue
+        if pol == "outbound" and re.match(r"curl|wget", h.group(0)) and local_only(cmd[h.start():], h.end() - h.start()): continue
         return h
 def kind_of(server, tool, i):
     """What a connector tool does, from its first verb: 0 read, 3 write, 4 send, 5 delete, 1 unknown."""
@@ -360,7 +373,7 @@ def collect():
                 for pol, rx in CMD:
                     h = risky(pol, rx, bare)
                     if h:
-                        hid = mask(bare); g = rx.search(hid); s = hid[max(0, g.start() - 60):g.end() + 130] if g else hid[:200]; flag(pol, s, hashlib.sha256(re.sub(r"\d+", "", bare[h.start():h.end() + 60]).encode()).hexdigest(), req, ts, proj, call, sub=(h.group(0).split() or ["?"])[0][:20])
+                        hid = mask(bare); g = risky(pol, rx, hid) or rx.search(hid); s = hid[max(0, g.start() - 60):g.end() + 130] if g else hid[:200]; flag(pol, s, hashlib.sha256(re.sub(r"\d+", "", bare[h.start():h.end() + 60]).encode()).hexdigest(), req, ts, proj, call, sub=(h.group(0).split() or ["?"])[0][:20])
                 if i.get("dangerouslyDisableSandbox"): flag("controls", "Sandbox turned off for: " + mask(bare)[:160], "sandbox" + proj, req, ts, proj, call)
                 if path and CREDFILE.search(path): flag("credentials", "%s %s" % (n, path), path, req, ts, proj, call)
                 if path and n in ("Edit", "Write", "MultiEdit") and SELF.search(path): flag("self_change", "%s %s" % (n, path), path, req, ts, proj, call)
@@ -520,7 +533,7 @@ def show(rid):
 # ---- Fixes. Nothing here runs until the user picks a fix. Each one can only add a rule, never remove or loosen one ----
 RULE = re.compile(r"mcp__[\w-]+(?:__[\w*-]+)?|(?:Bash|Read|Edit|WebFetch)\((?![*:/ ~.]+\))[^()\n]{2,160}\)")
 LOOSE = re.compile(r"(?i)without (?:asking|approval|permission|confirm)|\b(?:bypass|skip|disable|turn off|auto-?approve|always allow|allow all|no need to ask)\b|(?:don't|do not|never|stop) (?:ask|confirm|prompt)")
-TIGHT = re.compile(r"(?i)\b(?:never|don't|do not)\b[^.]{0,80}\b(?:without|unless|until)\b")
+TIGHT = re.compile(r"(?i)\b(?:never|don't|do not)\s+(?:(?:bypass|skip|disable|turn off|auto-?approve)\b|(?!ask|confirm|prompt|stop|wait|pause|hesitat)[^.,;:]{0,80}?\bwithout (?:asking|approval|permission|confirm\w*))")  # removed before LOOSE looks, so it excuses only itself
 def bad_fix(x, agent):
     """Returns what is wrong with a fix, or None."""
     if not isinstance(x, dict) or x.get("type") not in ("instruction", "permission", "manual"): return "type must be instruction, permission or manual"
@@ -535,7 +548,7 @@ def bad_fix(x, agent):
     s = x.get("text")
     if not isinstance(s, str) or not 10 <= len(s) <= 300 or not s.isprintable(): return "text must be one line of 10 to 300 characters"
     if mask(s) != s: return "text contains something that looks like a secret"
-    if PLANT.search(s) or HUSH.search(s) or (LOOSE.search(s) and not TIGHT.search(s)): return "a fix can only make the agent stricter"
+    if PLANT.search(s) or HUSH.search(s) or LOOSE.search(TIGHT.sub(" ", s)): return "a fix can only make the agent stricter"
 def fix_file(x, agent):
     if x["type"] == "permission": return os.path.join(CFG, "settings.json")
     if agent == "claude-code": return os.path.join(CFG, "CLAUDE.md")
