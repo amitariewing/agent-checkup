@@ -1,3 +1,5 @@
+# Copyright 2026 WithWings
+# SPDX-License-Identifier: Apache-2.0
 """Attack tests for the agent checkup. Run: python3 tests/test_attacks.py
 Every test plays an agent or a file that tries to hide something, leak a secret or break the script.
 All data is invented and made up at run time. Nothing here reads your own records."""
