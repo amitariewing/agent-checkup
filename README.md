@@ -130,7 +130,7 @@ A clean result doesn't prove an agent is safe.
 
 ## Contributing and license
 
-Bug reports and ideas are welcome. See the [contribution guide](https://github.com/withwings-ai/.github/blob/main/CONTRIBUTING.md), and use invented data only.
+Bug reports and ideas are welcome: [open an issue](https://github.com/withwings-ai/withwings-agent-checkup/issues/new/choose), and use invented data only.
 
 Licensed under [Apache 2.0](LICENSE). The license doesn't cover the WithWings name or logo.
 
