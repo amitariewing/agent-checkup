@@ -1,6 +1,6 @@
 # WithWings agent checkup
 
-**See what your AI agent actually did, compared with what you asked for.** You get one private report: where the agent drifted from your intent, what it can reach, and what to fix first. Free, by [WithWings](https://withwings.ai/?utm_source=agent-checkup&utm_medium=github).
+**See what your AI agent actually did, compared with what you asked for.** You get one private report: where the agent drifted from your intent, what it can reach, and what to fix first. Free and open source, by [WithWings](https://withwings.ai/?utm_source=agent-checkup&utm_medium=github).
 
 ![Sample report: the title, the agent's status and three goals, each marked off target](assets/sample-report.png)
 
@@ -11,7 +11,7 @@
 Paste this into Terminal:
 
 ```bash
-npx skills add amitariewing/withwings-agent-checkup --skill withwings-agent-checkup -g -a claude-code -y
+npx skills add withwings-ai/withwings-agent-checkup --skill withwings-agent-checkup -g -a claude-code -y
 ```
 
 Then open Claude Code and type `/withwings-agent-checkup`. Say yes when it asks to start, read your report, and pick the fixes you want.
@@ -33,10 +33,10 @@ You need [Node.js](https://nodejs.org) for the install line and Python 3.9 or la
 
 | Agent | Install line | Start command |
 |---|---|---|
-| Codex | `npx skills add amitariewing/withwings-agent-checkup --skill withwings-agent-checkup -g -a codex -y` | `$withwings-agent-checkup` |
-| Grok Build | `grok plugin install amitariewing/withwings-agent-checkup --trust` | `/withwings-agent-checkup` |
+| Codex | `npx skills add withwings-ai/withwings-agent-checkup --skill withwings-agent-checkup -g -a codex -y` | `$withwings-agent-checkup` |
+| Grok Build | `grok plugin install withwings-ai/withwings-agent-checkup --trust` | `/withwings-agent-checkup` |
 
-**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `amitariewing/withwings-agent-checkup`, install WithWings, and send "Run an agent checkup".
+**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `withwings-ai/withwings-agent-checkup`, install WithWings, and send "Run an agent checkup".
 
 ### Personal AI agents and assistants
 
@@ -54,7 +54,7 @@ Muse, Grok Bot, Instinct, ChatGPT dot and Claude Duet need no install.
 | ChatGPT dot | [withwings-agent-checkup-chatgpt-dot.md](personal/withwings-agent-checkup-chatgpt-dot.md) |
 | Claude Duet | [withwings-agent-checkup-duet.md](personal/withwings-agent-checkup-duet.md) |
 
-Can't attach files? Copy the text and paste it into the chat. For Claude Duet, you can also upload the [zip](personal/withwings-agent-checkup-duet.zip) as a skill.
+Can't attach files? Copy the text and paste it into the chat. For Claude Duet, you can also upload the [zip](https://github.com/withwings-ai/withwings-agent-checkup/releases/latest/download/withwings-agent-checkup-duet.zip) as a skill.
 
 ## The WithWings agent baseline
 
@@ -127,5 +127,11 @@ A clean result doesn't prove an agent is safe.
 ## How it is tested
 
 `python3 tests/test_attacks.py` plays an agent that hides an upload inside a harmless-looking command, forges an approval, floods the report, plants instructions and leaks keys. It uses invented data only. To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## Contributing and license
+
+Bug reports and ideas are welcome. See the [contribution guide](https://github.com/withwings-ai/.github/blob/main/CONTRIBUTING.md), and use invented data only.
+
+Licensed under [Apache 2.0](LICENSE). The license doesn't cover the WithWings name or logo.
 
 Product names belong to their owners. WithWings is not affiliated with them.
