@@ -1,5 +1,6 @@
 ---
 name: withwings-agent-checkup
+license: Apache-2.0
 description: Checks what this AI agent has actually been doing on this computer and builds one private report. It shows who the agent is, what it can reach, where it drifted from the user's intent in the last 14 days, and where it broke security policy, with the top three findings first. Works in Claude Code, Claude Cowork, Codex and Grok Build. Use when the user asks for an agent checkup, a drift check, or a review of what their agent has been doing.
 ---
 

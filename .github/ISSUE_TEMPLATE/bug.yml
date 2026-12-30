@@ -1,0 +1,32 @@
+name: Something is wrong
+description: The checkup failed, or the report was wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Issues are public.** Don't paste your report, agent records, keys or names. Describe the problem in your own words, or use invented data."
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent?
+      options: [Claude Code, Codex, Claude Cowork, Grok Build, Muse, Grok Bot, Instinct, ChatGPT dot, Claude Duet]
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Python version
+      placeholder: macOS 27, Python 3.14
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed private information
+          required: true

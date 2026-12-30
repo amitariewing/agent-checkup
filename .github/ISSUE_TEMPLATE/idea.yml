@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest an improvement or another agent to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to be able to do?
+      description: Tell us about the need first. A solution is optional.
+    validations:
+      required: true
