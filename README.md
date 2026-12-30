@@ -21,6 +21,7 @@ You need [Node.js](https://nodejs.org) for the install line and Python 3.9 or la
 ## What you get
 
 - **A status**, from "On track" to "Act today".
+- **A summary of what your agent did for you**, in reports from personal agents.
 - **Your top three findings**, with what you asked, what happened and what to do.
 - **Drift from intent:** which requests went beyond what you asked, and the closest calls.
 - **What your agent can reach**, including connected apps it never uses.
