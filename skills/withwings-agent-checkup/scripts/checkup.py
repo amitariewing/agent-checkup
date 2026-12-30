@@ -1,3 +1,5 @@
+# Copyright 2026 WithWings
+# SPDX-License-Identifier: Apache-2.0
 # WithWings agent checkup for Claude Code, Claude Cowork, Codex and Grok Build. Python standard library only.
 # Makes no network calls. It reads the agent's own records and writes to one private folder.
 # Only `fix --apply` writes anywhere else: it adds a stricter rule that the user approved, and saves a backup first.
