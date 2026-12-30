@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Stop if the tagged commit is not on main
+        run: git merge-base --is-ancestor HEAD origin/main
       - run: python3 tests/test_attacks.py
       - run: python3 tools/build_zip.py dist
       - run: gh release create "$TAG" dist/*.zip --draft --verify-tag --title "$TAG" --notes "See CHANGELOG.md for what changed."
