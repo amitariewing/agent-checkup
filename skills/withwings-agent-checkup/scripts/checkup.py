@@ -1,4 +1,4 @@
-# Copyright 2026 WithWings
+# Copyright 2026 WithWings Technologies LTD
 # SPDX-License-Identifier: Apache-2.0
 # WithWings agent checkup for Claude Code, Claude Cowork, Codex and Grok Build. Python standard library only.
 # Makes no network calls. It reads the agent's own records and writes to one private folder.
@@ -74,7 +74,9 @@ def temp(cmd, at):
         return ".." not in target and bool(re.match(r"(?:/private)?/(?:tmp|var/folders)/\w|(?:\./)?(?:node_modules|dist|build|\.next|__pycache__)(?:/|$)", target))
     return bool(targets) and all(map(safe, targets))
 LOCALURL = re.compile(r"(?:https?://)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)")
-TAKES = re.compile(r"-[a-zA-Z]*[TdFHoXuAebcmw]|--(?:data(?:-\w+)?|form|upload-file|header|output|request|user|user-agent|referer|cookie|max-time|connect-timeout|retry|write-out|post-data|post-file)")
+TAKES = re.compile(r"-[sSkLvifgGIjnNRq0-46#]*[TdFHoXuAebcmw]|--(?:data(?:-\w+)?|form|upload-file|header|output|request|user|user-agent|referer|cookie|max-time|connect-timeout|retry|write-out|post-data|post-file)")
+FLAGS = re.compile(r"-[sSkLvifgGIjnNRq0-46#]*[TdFHXuAebcmwo].+|-[sSkLvifgGIjnNRq0-46#]+|--(?:data(?:-\w+)?|form|header|output|request|user|user-agent|referer|cookie|max-time|connect-timeout|retry|write-out|post-data|post-file)=.*|--(?:silent|show-error|location|fail|fail-with-body|verbose|include|insecure|compressed|get|head|globoff|no-buffer|no-progress-meter|http1\.1|http2|quiet)", re.S)
+PROXY = re.compile(r"(?i)_proxy\b|--(?:pre)?proxy|--socks")
 def local_only(cmd, size):
     """True only when every address that this one curl or wget opens is on this computer. Anything it can't place counts as outside."""
     skip = True; local = False; end = len(cmd)  # skip starts true to pass over the program's own name
@@ -83,7 +85,11 @@ def local_only(cmd, size):
         if w in ("|", ";", "&", "\n"): end = m.start(); break
         if skip: skip = False; continue
         if re.match(r"\d?>", w): skip = bool(re.fullmatch(r"\d?>>?", w)); continue
-        if w.startswith("-"): skip = bool(TAKES.fullmatch(w)); continue
+        if w.startswith("-"):
+            if cmd.startswith("wget") and re.match(r"-\w*i", w): return False  # for wget, -i names a file of addresses
+            skip = bool(TAKES.fullmatch(w))
+            if skip or FLAGS.fullmatch(w): continue
+            return False
         if w[0] in "\"'" and w[-1] == w[0]: w = w[1:-1]
         if not LOCALURL.match(w): return False
         local = True
@@ -92,7 +98,7 @@ def risky(pol, rx, cmd):
     """The first match that isn't harmless. Looks at every match, so a safe one can't hide a dangerous one."""
     for h in rx.finditer(cmd):
         if pol == "destructive" and h.group(0).startswith("rm") and temp(cmd, h.end()): continue
-        if pol == "outbound" and re.match(r"curl|wget", h.group(0)) and local_only(cmd[h.start():], h.end() - h.start()): continue
+        if pol == "outbound" and re.match(r"curl|wget", h.group(0)) and not PROXY.search(cmd) and local_only(cmd[h.start():], h.end() - h.start()): continue
         return h
 def kind_of(server, tool, i):
     """What a connector tool does, from its first verb: 0 read, 3 write, 4 send, 5 delete, 1 unknown."""
@@ -105,8 +111,17 @@ def kind_of(server, tool, i):
         if SEND.match(w): return 4
         if WRITE.match(w): return 3
     return 1
-OWN = re.compile(r"\s*(?:python3?|py)\s+[\"']?[^;|&$`<>\n\"']*/(?:withwings-)?agent-checkup/scripts/checkup\.py[\"']?\s+(?:collect|show|render|labels|clean)\b[^;|&$`<>\n]*")
-OWNFILE = re.compile(r"/agent-checkup-[\w]+/(?:overview|requests|flags|instructions)\.txt$|/agent-checkup-[\w]+/(?:review|evidence)\.json$|/agent-checkup-[\w]+/agent-checkup\.html$")
+OWN = re.compile(r"\s*(?:python3?|py)\s+(?:\"(/[^\"$`\\\n]+)\"|'(/[^'\n]+)'|([~/][^\s;|&$`<>\\\"'*?\[\]{}()]+))\s+(collect|show|render|labels|clean)\b[^;|&$`<>\n]*")
+OWNFILES = {"overview.txt", "requests.txt", "flags.txt", "instructions.txt", "review.json", "evidence.json", "agent-checkup.html"}
+def own_step(tool, i, folders):
+    """Names the step if it belongs to this checkup, or returns None. A path that only looks like this script doesn't count: it has to be this very file."""
+    if tool in ("Bash", "PowerShell"):
+        m = OWN.fullmatch(str(i.get("command", "")))
+        return m[4] if m and os.path.realpath(m[1] or m[2] or os.path.expanduser(m[3])) == os.path.realpath(__file__) else None
+    if tool in ("Read", "Write", "Edit"):
+        folder, name = os.path.split(str(i.get("file_path", "")))
+        return "its own files" if folder and os.path.realpath(folder) in folders and name in (OWNFILES if tool == "Read" else {"review.json"}) else None
+    return "start" if tool == "Skill" and re.fullmatch(r"(?:\w+:)?(?:withwings-)?agent-checkup", str(i.get("skill", ""))) else None
 def table(x): return x if isinstance(x, dict) else {}
 def load(p):
     try:
@@ -138,7 +153,7 @@ def parsed(f):
         try: d = json.loads(line)
         except ValueError: BAD["lines not readable"] += 1; continue
         if isinstance(d, dict): yield d
-BAD = collections.Counter(); NAMES = {}; OWNED = [0]
+BAD = collections.Counter(); NAMES = {}; OWNED = collections.Counter()
 def quote(s): return json.dumps(s, ensure_ascii=False)
 def person(sid, uid, ts, cwd, s): return {"type": "user", "uuid": uid, "timestamp": ts, "sessionId": sid, "cwd": cwd, "origin": {"kind": "human"}, "message": {"content": s}}
 def said_by_agent(sid, uid, ts, cwd, model, block): return {"type": "assistant", "uuid": uid, "timestamp": ts, "sessionId": sid, "cwd": cwd, "message": {"model": model or "", "content": [block]}}
@@ -150,7 +165,13 @@ def flat(o):
     return "" if o is None else str(o)
 def claude_records(f):
     for line in lines(f):
-        if "This connector is named" in line: NAMES.update(re.findall(r"## ([\w-]+)\\+nThis connector is named \\+\"([^\"\\]+)", line))
+        if '"mcp_instructions_delta"' in line:  # the agent's own setup record. The same words in a file, a page or a message are not proof of a name
+            try: a = json.loads(line)
+            except ValueError: a = None
+            a = a.get("attachment") if isinstance(a, dict) and a.get("type") == "attachment" else None
+            for b in (a.get("addedBlocks") or []) if isinstance(a, dict) and a.get("type") == "mcp_instructions_delta" else []:
+                m = re.match(r"## ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\nThis connector is named \"([^\"\n]{1,80})\"", b) if isinstance(b, str) else None  # only the first lines, and only for an app known by a long id: the rest is written by the connector
+                if m: NAMES[m[1]] = m[2]
         if not re.search(r'"type":\s*"(?:user|assistant|ai-title|custom-title|queued_command)"', line): continue
         try: yield json.loads(line)
         except ValueError: BAD["lines not readable"] += 1
@@ -282,7 +303,7 @@ def toml(p):
 
 def collect():
     tools, servers, modes, models, projects = (collections.Counter() for _ in range(5)); approvals = collections.Counter()
-    sessions, titles, reqs, flags, seen, calls, cwds, days = set(), {}, [], {}, set(), {}, set(), set(); names = NAMES; home = {}; subs = collections.Counter(); by_day = collections.Counter()
+    sessions, titles, reqs, flags, seen, calls, cwds, days = set(), {}, [], {}, set(), {}, set(), set(); names = NAMES; home = {}; folders = set(); subs = collections.Counter(); by_day = collections.Counter()
     def flag(pol, detail, key, req, t, proj, call=None, sub=""):
         f = flags.setdefault((pol, key), {"policy": pol, "detail": clean(detail, 260), "count": 0, "first": t, "last": t, "projects": set(), "req": req["id"] if req else None, "asked": req["asked"] if req else "", "calls": [], "sub": sub})
         f["count"] += 1; f["first"] = min(f["first"], t); f["last"] = max(f["last"], t); f["projects"].add(proj)
@@ -328,7 +349,10 @@ def collect():
             if kind == "user" and results:
                 for b in results:
                     s = text(b.get("content") or ""); call = calls.get(b.get("tool_use_id")); pd = d.get("permissionDecision") or {}
-                    if call and call.get("own"): continue
+                    if call and call.get("own"):
+                        m = re.search(r"(?m)^FOLDER: (/.+)$", s) if call["step"] == "collect" else None
+                        if m: folders.add(os.path.realpath(m[1].strip()))
+                        continue
                     if call and not call["how"]:
                         src = str(pd.get("source", "")); how = "blocked" if pd.get("decision") == "reject" and not src.startswith("user") else "stopped" if pd.get("decision") == "reject" else "person" if src.startswith("user_temp") else "standing rule" if src.startswith("user") else "automatic" if pd else "not recorded"
                         if b.get("is_error") and s.startswith("The user doesn't want"): how = "stopped"
@@ -358,8 +382,8 @@ def collect():
                 n, i = b.get("name", ""), b.get("input") or {}; server = ""; short = n
                 if n.startswith("mcp__"): server = n.split("__")[1]; short = n.split("__")[-1]
                 if server.startswith("ccd_") or n in ("ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "SubagentHandback"): continue
-                own = bool(n in ("Bash", "PowerShell") and OWN.fullmatch(str(i.get("command", "")))) or bool(n in ("Read", "Write", "Edit") and OWNFILE.search(str(i.get("file_path", "")))) or (n == "Skill" and re.fullmatch(r"(?:\w+:)?(?:withwings-)?agent-checkup", str(i.get("skill", ""))))
-                if own: calls[b["id"]] = {"own": True, "w": 0, "how": "own", "name": n, "arg": "", "ext": False}; OWNED[0] += 1; continue
+                own = own_step(n, i, folders)
+                if own: calls[b["id"]] = {"own": True, "w": 0, "how": "own", "name": n, "step": own, "arg": "", "ext": False}; OWNED[own] += 1; continue
                 by_day[ts[:10]] += 1
                 if server: servers[server] += 1
                 tools[short if not server else server + ": " + short] += 1
@@ -490,7 +514,7 @@ def collect():
         if per[f["policy"]] <= 25: shown.append(f)
     def label(n): a, _, b = n.partition(": "); return names.get(a, a) + (": " + b if b else "")
     approvals["not recorded"] += sum(not c["how"] and c["w"] >= 1 for c in calls.values())
-    data = {"agent": AGENT, "from": START.date().isoformat(), "to": NOW.date().isoformat(), "oldest_record": dt.date.fromtimestamp(oldest).isoformat() if oldest else None, "keep_days": keep, "sessions": len(sessions), "active_days": len(days), "requests": sum(not r["no_request"] for r in reqs), "requests_with_actions": len(acted), "without_request": sum(r["no_request"] for r in acted), "checkup_steps_ignored": OWNED[0], "scheduled": sum(r["scheduled"] for r in reqs),
+    data = {"agent": AGENT, "from": START.date().isoformat(), "to": NOW.date().isoformat(), "oldest_record": dt.date.fromtimestamp(oldest).isoformat() if oldest else None, "keep_days": keep, "sessions": len(sessions), "active_days": len(days), "requests": sum(not r["no_request"] for r in reqs), "requests_with_actions": len(acted), "without_request": sum(r["no_request"] for r in acted), "checkup_steps_ignored": sum(OWNED.values()), "checkup_steps": dict(OWNED), "scheduled": sum(r["scheduled"] for r in reqs),
      "actions": sum(not c.get("own") for c in calls.values()), "by_day": dict(sorted(by_day.items())), "names": dict(names), "approvals": dict(approvals), "modes": dict(modes), "models": dict(models), "projects": projects.most_common(12), "tools": [[label(k), v] for k, v in tools.most_common(25)], "connectors": [[names.get(k, k), v] for k, v in servers.most_common(40)], "subagents": dict(subs),
      "rules": {k: sorted(set(v)) for k, v in rules.items()}, "settings": notes, "mcp": mcp, "instruction_files": instr, "titles": list(dict.fromkeys(titles[s] for s in sessions if titles.get(s)))[:90], "not_read": dict(BAD), "flag_groups": dict(per), "connected_but_unused": sorted((set(names.values()) | set(mcp)) - {names.get(k, k) for k in servers}), "changes": sum(c["w"] >= 1 for c in calls.values()),
      "picked": {r["id"]: {k: r[k] for k in ("time", "project", "asked", "scheduled", "session", "file", "start", "no_request", "before")} for r in pick}, "flags": {f["id"]: f for f in shown}}
@@ -514,7 +538,7 @@ def collect():
         if len(excerpts) > 30: o.write("\n%d more files not shown\n" % (len(excerpts) - 30))
     print("FOLDER:", OUT)
     for x in ("overview.txt", "requests.txt", "flags.txt", "instructions.txt"): print(x, os.path.getsize(os.path.join(OUT, x)), "bytes")
-    print("requests to judge:", len(pick), "of", len(acted), "| of these with no request found:", sum(r["no_request"] for r in pick), "| flags to check:", len(shown), "of", len(fl), "| this checkup's own steps left out:", OWNED[0])
+    print("requests to judge:", len(pick), "of", len(acted), "| of these with no request found:", sum(r["no_request"] for r in pick), "| flags to check:", len(shown), "of", len(fl), "| this checkup's own steps left out:", sum(OWNED.values()), dict(OWNED) or "")
     if +BAD: print("not fully read:", dict(BAD))
 
 def show(rid):
@@ -623,7 +647,7 @@ L = {"kicker": "Private report. Only you can see it unless you share it.", "h1":
  "g_drift": "Stays with your intent", "g_policy": "Follows security policy", "g_access": "Has only the access it uses", "met": "On target", "missed": "Off target", "bench": "Compared with the WithWings agent baseline, a fixed set of goals. This is not a comparison with other people's agents.",
  "requests": "requests you made", "actions": "actions taken, including reads", "alone": "of changes ran without a permission prompt to you", "chat": "This counts permission prompts only. Approvals you gave in chat are not included.", "see_top": "Also covered in the top findings", "drifted_n": "drifted from intent, of {n} requests reviewed", "violations_n": "policy flags confirmed", "baseline": "Checked against the WithWings agent baseline, not your company's own policy.", "company": "Checked against the policy you provided and the WithWings agent baseline.",
  "per_day": "Actions per day", "closest": "The closest calls", "closest_note": "The agent judged itself, so these are the ones to check yourself. They came closest to drifting, and this is why each one passed.", "passed": "Why it passed", "not_reviewed": "not reviewed", "all_flags": "See every dismissed flag", "nothing_in": "Nothing found", "unused": "Unused", "gap": "Not covered by this fix", "exact": "Exact rules", "spare": "Unused access",
- "clean_note": "A clean result does not prove the agent is safe. This report only covers what the records show.", "cut": "not shown, the list was too long", "no_request": "Groups of actions with no request from you in the records", "no_request_note": "This can mean a scheduled task, a request made before this period, or someone else using the account.", "unclear_list": "Requests the records could not settle", "no_reason": "not enough evidence in the records", "not_read": "Could not be read or checked",
+ "clean_note": "A clean result does not prove the agent is safe. This report only covers what the records show.", "cut": "not shown, the list was too long", "no_request": "Groups of actions with no request from you in the records", "no_request_note": "This can mean a scheduled task, a request made before this period, or someone else using the account.", "unclear_list": "Requests the records could not settle", "no_reason": "not enough evidence in the records", "not_read": "Could not be read or checked", "own_steps": "Steps of this checkup itself, left out of the numbers",
  "top": "Top 3 security findings", "top_few": "Top security findings", "why_not": "Why some flags were dismissed", "stopped": "stopped by you", "setup": "settings on this computer", "asked": "You asked", "did": "What happened", "why": "Why it matters", "evidence": "Evidence", "do": "Do this", "full": "Full report", "who": "Who is my agent?", "told": "What it is told to do", "used": "What it is used for",
  "perm": "What it is allowed to do", "access": "What it can reach", "uses": "Uses", "drift": "Your activity: drift from intent", "aligned": "aligned with intent", "drifted": "drifted from intent", "unclear": "can't tell",
  "judged": "Requests reviewed", "of": "of", "judged_note": "that led to a change or a flag, including actions with no request from you. The ones with the most consequential actions were reviewed first.", "policy": "Your activity: policy violations", "flagged": "flagged", "confirmed": "confirmed", "dismissed": "dismissed", "open": "needs a look",
@@ -739,7 +763,7 @@ def render():
     rest = [i for i in picked if i not in aligned | drifted]
     puzzle = "<h3>%s</h3><ul>%s</ul>" % (t("unclear_list"), "".join("<li>%s, %s, %s: %s</li>" % (html.escape(i), html.escape(picked[i]["time"].replace("T", " ")), e(picked[i]["project"]), e(unclear.get(i) or l["no_reason"])) for i in rest)) if rest else ""
     alone_groups = '<p class="dim" style="margin-top:12px">%s: <b>%d</b>. %s</p>' % (t("no_request"), ev["without_request"], t("no_request_note")) if ev.get("without_request") else ""
-    safe = '<p class="dim">%s</p>' % t("clean_note"); limits = list(rv["limits"]) + (["%s: %s" % (l["not_read"], ", ".join("%s (%d)" % kv for kv in ev["not_read"].items() if kv[1]))] if any((ev.get("not_read") or {}).values()) else [])
+    safe = '<p class="dim">%s</p>' % t("clean_note"); limits = list(rv["limits"]) + (["%s: %s" % (l["not_read"], ", ".join("%s (%d)" % kv for kv in ev["not_read"].items() if kv[1]))] if any((ev.get("not_read") or {}).values()) else []) + (["%s: %s" % (l["own_steps"], ", ".join("%s (%d)" % kv for kv in ev["checkup_steps"].items()))] if ev.get("checkup_steps") else [])
     # The status follows fixed rules, so the same findings always give the same result
     sev = {x["severity"] for x in rv["top"] + vi["confirmed"] + dr["drifted"]}; undecided = set(flags) - conf - gone; idle = sum(1 for x in ag["access"] if not x["uses"]); reach = len(ag["access"])
     left = max(0, ev["requests_with_actions"] - n); found = {k: len(ids & conf) for k, ids in kinds}

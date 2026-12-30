@@ -5,6 +5,8 @@ Open the **Security** tab of this repository and choose **Report a vulnerability
 
 Tell us what an attacker could do, and how to reproduce it with invented data.
 
+We aim to reply within five working days. Please give us a fair chance to fix the problem before you publish it.
+
 ## What counts
 - A secret that shows up in the working files or the report
 - An action the checkup misses or counts as harmless
