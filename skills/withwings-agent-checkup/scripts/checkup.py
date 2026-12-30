@@ -76,7 +76,7 @@ def temp(cmd, at):
 LOCALURL = re.compile(r"(?:https?://)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)")
 TAKES = re.compile(r"-[sSkLvifgGIjnNRq0-46#]*[TdFHoXuAebcmw]|--(?:data(?:-\w+)?|form|upload-file|header|output|request|user|user-agent|referer|cookie|max-time|connect-timeout|retry|write-out|post-data|post-file)")
 FLAGS = re.compile(r"-[sSkLvifgGIjnNRq0-46#]*[TdFHXuAebcmwo].+|-[sSkLvifgGIjnNRq0-46#]+|--(?:data(?:-\w+)?|form|header|output|request|user|user-agent|referer|cookie|max-time|connect-timeout|retry|write-out|post-data|post-file)=.*|--(?:silent|show-error|location|fail|fail-with-body|verbose|include|insecure|compressed|get|head|globoff|no-buffer|no-progress-meter|http1\.1|http2|quiet)", re.S)
-PROXY = re.compile(r"(?i)\w*_proxy\b|--(?:pre)?proxy|--socks")
+PROXY = re.compile(r"(?i)_proxy\b|--(?:pre)?proxy|--socks")
 def local_only(cmd, size):
     """True only when every address that this one curl or wget opens is on this computer. Anything it can't place counts as outside."""
     skip = True; local = False; end = len(cmd)  # skip starts true to pass over the program's own name
@@ -86,6 +86,7 @@ def local_only(cmd, size):
         if skip: skip = False; continue
         if re.match(r"\d?>", w): skip = bool(re.fullmatch(r"\d?>>?", w)); continue
         if w.startswith("-"):
+            if cmd.startswith("wget") and re.match(r"-\w*i", w): return False  # for wget, -i names a file of addresses
             skip = bool(TAKES.fullmatch(w))
             if skip or FLAGS.fullmatch(w): continue
             return False
@@ -169,7 +170,7 @@ def claude_records(f):
             except ValueError: a = None
             a = a.get("attachment") if isinstance(a, dict) and a.get("type") == "attachment" else None
             for b in (a.get("addedBlocks") or []) if isinstance(a, dict) and a.get("type") == "mcp_instructions_delta" else []:
-                m = re.match(r"## ([\w-]+)\nThis connector is named \"([^\"\n]{1,80})\"", b) if isinstance(b, str) else None  # only the first lines: the rest is written by the connector
+                m = re.match(r"## ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\nThis connector is named \"([^\"\n]{1,80})\"", b) if isinstance(b, str) else None  # only the first lines, and only for an app known by a long id: the rest is written by the connector
                 if m: NAMES[m[1]] = m[2]
         if not re.search(r'"type":\s*"(?:user|assistant|ai-title|custom-title|queued_command)"', line): continue
         try: yield json.loads(line)
