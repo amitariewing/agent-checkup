@@ -205,7 +205,7 @@ class Fixes(Case):
         put(self.box + "/dot.json", "{}"); os.symlink(self.box + "/dot.json", self.s); self.offer(self.ASK); _, c = self.code(); self.run_it("fix", "1", "--out", self.out, "--apply", c); self.assertTrue(os.path.islink(self.s)); self.assertIn("git push", get(self.box + "/dot.json"))
     def test_fix_is_not_hidden_from_the_next_checkup(self): self.user("ok"); self.sh("python3 /x/withwings-agent-checkup/scripts/checkup.py fix 1 --out /x --apply abc"); self.collect(); self.assertEqual(self.ev["checkup_steps_ignored"], 0)
     def test_fix_text_is_escaped(self): p = self.offer({"type": "manual", "text": 'Open "><img src=x onerror=alert(1)> settings'}); self.assertNotIn("<img", p); self.assertIn("Copy fix", p)
-    def test_report_has_the_table(self): p = self.offer(); self.assertIn("One run, last 14 days", p); self.assertIn("Independent of the agent", p)
+    def test_report_has_the_table(self): p = self.offer(); self.assertIn("When you ask or on your schedule, last 14 days", p); self.assertIn("Independent of the agent", p)
 
 class Honest(Case):
     review, page, ready = Report.review, Report.page, Report.ready
@@ -233,6 +233,18 @@ class Honest(Case):
     def test_same_reasons_are_grouped(self): self.ready(); self.review(violations={"confirmed": [], "dismissed": [{"id": i, "reason": "test data"} for i in self.ev["flags"]]}); p = self.page(); self.assertEqual(p.count("<b>1 ×</b>"), 2); self.assertIn("See every dismissed flag", p)
     def test_unreviewed_requests_are_counted(self): self.ready(); self.ev["requests_with_actions"] = 5; put(self.out + "/evidence.json", json.dumps(self.ev)); self.review(); p = self.page(); self.assertIn("4 of 5 were not reviewed", p); self.assertIn("4 more were not reviewed", p)
     def test_days_add_up(self): self.ready(); self.assertEqual(sum(self.ev["by_day"].values()), self.ev["actions"])
+    def test_regular_reports_cover_their_period(self):
+        self.ready(); old = self.ev["requests"]; self.assertGreater(old, 0)
+        for days, words, n in ((1, "last day<", 0), (7, "last 7 days<", old), (31, "last 31 days<", old)):
+            self.collect("--days", str(days)); self.assertEqual(self.ev["requests"], n, days)
+            self.review(drift={"aligned": [], "drifted": [], "unclear": [{"id": r, "why": "x"} for r in self.ev["picked"]]}); self.assertIn(words, self.page())
+    def test_schedule_step_keeps_its_limits(self):
+        s = get(os.path.join(HERE, "..", "skills", "withwings-agent-checkup", "SKILL.md")); self.assertIn("Daily, weekly, monthly or not now", s); step = s.split("## Step 8.")[1]
+        for rule in ("never treat silence as a yes", "wait for a clear yes", "Never turn on a mode that skips approvals", "Never use cron", "Don't make any fix"): self.assertIn(rule, step)
+        d = os.path.join(HERE, "..", "personal"); files = [f for f in os.listdir(d) if f.endswith(".md")]; self.assertEqual(len(files), 5)
+        for f in files:
+            t = get(os.path.join(d, f)); self.assertIn("Daily, weekly, monthly or not now", t, f)
+            for rule in ("Wait for a clear yes", "never treat silence", "Don't make any fix", "Never email the report", "Never run the checkup from memory"): self.assertIn(rule, t, f)
     def test_save_never_replaces(self):
         self.ready(); self.review(); self.page(); d = self.box + "/keep"; os.makedirs(d)
         for _ in range(2): self.run_it("save", "--out", self.out, "--to", d)
