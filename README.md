@@ -25,6 +25,7 @@ You need [Node.js](https://nodejs.org) for the install line and Python 3.9 or la
 - **Drift from intent:** which requests went beyond what you asked, and the closest calls.
 - **What your agent can reach**, including connected apps it never uses.
 - **Fixes** that you approve one by one.
+- **A regular report**, if you want one: daily, weekly or monthly.
 
 ## Other agents
 
@@ -81,7 +82,7 @@ The agent judges its own findings, so check the important ones yourself. The sta
 ## What happens to your data
 
 - **WithWings gets nothing.** We don't receive, see or store your activity or your report.
-- **The script makes no network calls.** It reads your agent's activity records, settings and instruction files. It changes nothing outside its own private folder unless you approve a fix.
+- **The script makes no network calls.** It reads your agent's activity records, settings and instruction files. It changes nothing outside its own private folder unless you approve a fix. A regular report is set up by your agent, and only if you ask for it.
 - **Your AI provider does see excerpts.** Your agent reads them to judge its own work, the same way it reads the rest of your chat. The script hides the passwords and keys it recognizes, but it can miss some.
 - **Excerpts are deleted at the end.** The report stays on your computer, in a temporary folder. The agent offers to save a copy where you choose.
 - **The report mentions our product.** In work agents, that is one section at the end, with a comparison and one "Book a demo" link. Personal agent reports have the link at the top too. You can ignore it.
@@ -99,6 +100,18 @@ After the report, the agent offers a fix for the findings that have one. It show
 | Personal agents | Saves a standing instruction, or shows you which setting to change |
 
 In Claude Code and Codex, a backup is saved next to the file first. A fix lowers the risk. It doesn't undo what already happened.
+
+## Regular reports
+
+At the end, the agent asks how often you want the report: daily, weekly, monthly or not now. It shows you the schedule and sets it up only after you say yes.
+
+| Agent | How it works |
+|---|---|
+| Claude Code desktop app, Cowork and Codex app | Uses the app's own scheduled tasks. The computer must be awake and the app open. If monthly isn't available, it offers weekly |
+| Claude Code in a terminal and Grok Build | We found no lasting schedule there, so the agent suggests another way |
+| Personal agents | Uses the agent's own recurring tasks, if it can keep the checkup file. The report comes to your private chat |
+
+Each regular report is saved in a folder you choose, or sent to your own chat. Nobody else gets it. A scheduled run never makes a fix, and each run uses your plan. You can stop it at any time in the app.
 
 Using a work computer or a work account? Check your company's AI policy first.
 
