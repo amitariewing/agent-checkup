@@ -1,0 +1,23 @@
+name: Draft release
+# A version tag runs the tests, builds the zip from source and prepares a draft.
+# A person checks the draft and publishes it.
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tests/test_attacks.py
+      - run: python3 tools/build_zip.py dist
+      - run: gh release create "$TAG" dist/*.zip --draft --verify-tag --title "$TAG" --notes "See CHANGELOG.md for what changed."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
