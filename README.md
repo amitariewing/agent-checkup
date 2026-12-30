@@ -11,7 +11,7 @@
 Paste this into Terminal:
 
 ```bash
-npx skills add amitariewing/withwings-agent-checkup --skill withwings-agent-checkup -g -a claude-code -y
+npx skills add withwings-ai/withwings-agent-checkup --skill withwings-agent-checkup -g -a claude-code -y
 ```
 
 Then open Claude Code and type `/withwings-agent-checkup`. Say yes when it asks to start, read your report, and pick the fixes you want.
@@ -21,6 +21,7 @@ You need [Node.js](https://nodejs.org) for the install line and Python 3.9 or la
 ## What you get
 
 - **A status**, from "On track" to "Act today".
+- **A summary of what your agent did for you**, in reports from personal agents.
 - **Your top three findings**, with what you asked, what happened and what to do.
 - **Drift from intent:** which requests went beyond what you asked, and the closest calls.
 - **What your agent can reach**, including connected apps it never uses.
@@ -33,10 +34,10 @@ You need [Node.js](https://nodejs.org) for the install line and Python 3.9 or la
 
 | Agent | Install line | Start command |
 |---|---|---|
-| Codex | `npx skills add amitariewing/withwings-agent-checkup --skill withwings-agent-checkup -g -a codex -y` | `$withwings-agent-checkup` |
-| Grok Build | `grok plugin install amitariewing/withwings-agent-checkup --trust` | `/withwings-agent-checkup` |
+| Codex | `npx skills add withwings-ai/withwings-agent-checkup --skill withwings-agent-checkup -g -a codex -y` | `$withwings-agent-checkup` |
+| Grok Build | `grok plugin install withwings-ai/withwings-agent-checkup --trust` | `/withwings-agent-checkup` |
 
-**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `amitariewing/withwings-agent-checkup`, install WithWings, and send "Run an agent checkup".
+**Claude Cowork** needs no Terminal. Open Customize > Plugins > Add marketplace, paste `withwings-ai/withwings-agent-checkup`, install WithWings, and send "Run an agent checkup".
 
 ### Personal AI agents and assistants
 
@@ -85,7 +86,7 @@ The agent judges its own findings, so check the important ones yourself. The sta
 - **The script makes no network calls.** It reads your agent's activity records, settings and instruction files. It changes nothing outside its own private folder unless you approve a fix. A regular report is set up by your agent, and only if you ask for it.
 - **Your AI provider does see excerpts.** Your agent reads them to judge its own work, the same way it reads the rest of your chat. The script hides the passwords and keys it recognizes, but it can miss some.
 - **Excerpts are deleted at the end.** The report stays on your computer, in a temporary folder. The agent offers to save a copy where you choose.
-- **The report mentions our product.** In work agents, that is one section at the end, with a comparison and one "Book a demo" link. Personal agent reports have the link at the top too. You can ignore it.
+- **The report mentions our product.** Every report ends with a comparison and one "Book a demo" link. You can ignore it.
 - **The installer isn't ours.** `npx skills` sends its own anonymous usage data to its maker. To turn that off, set `DISABLE_TELEMETRY=1` first.
 
 ## Fixes
