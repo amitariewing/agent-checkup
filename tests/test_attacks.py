@@ -243,6 +243,15 @@ class Fixes(Case):
     def test_fix_text_is_escaped(self): p = self.offer({"type": "manual", "text": 'Open "><img src=x onerror=alert(1)> settings'}); self.assertNotIn("<img", p); self.assertIn("Copy fix", p)
     def test_report_has_the_table(self): p = self.offer(); self.assertIn("When you ask or on your schedule, last 14 days", p); self.assertIn("Independent of the agent", p)
 
+class Picking(Case):
+    def load(self, auto, own):
+        for i in range(auto): self.user("nightly job %d" % i, "scheduled-task"); self.sh("git push origin job"); self.sh("git push origin job2")
+        for i in range(own): self.user("my request %d" % i); self.sh("git push origin mine")
+        self.collect(); n = sum(r["scheduled"] for r in self.ev["picked"].values()); return n, len(self.ev["picked"]) - n
+    def test_scheduled_runs_cannot_crowd_out_the_user(self): self.assertEqual(self.load(120, 60), (50, 50))
+    def test_free_places_go_to_scheduled_runs(self): self.assertEqual(self.load(120, 10), (90, 10))
+    def test_few_scheduled_runs_leave_the_rest_to_the_user(self): self.assertEqual(self.load(5, 120), (5, 95))
+
 class Honest(Case):
     review, page, ready = Report.review, Report.page, Report.ready
     def refused(self, word, **k): self.review(**k); p = self.run_it("render", "--out", self.out, ok=False); self.assertNotEqual(p.returncode, 0); self.assertIn(word, p.stderr)

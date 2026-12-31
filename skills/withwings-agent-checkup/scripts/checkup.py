@@ -500,11 +500,14 @@ def collect():
         h = HUSH.search(body)
         if h: flag("planted", "Instruction file %s: …%s…" % (p.replace(HOME, "~"), mask(body)[max(0, h.start() - 80):h.end() + 120]), "file" + p, None, NOW.isoformat()[:16], "settings", sub="rules")
         instr.append(p.replace(HOME, "~")); excerpts.append((instr[-1], clean(body, 5000)))
-    for r in reqs: r["score"] = (max([a[0] for a in r["acts"]] or [0]) + r["stopped"] + r["scheduled"], sum(a[0] for a in r["acts"] if a[0] > 1) + 6 * r["no_request"], len(r["acts"]))
+    for r in reqs: r["score"] = (max([a[0] for a in r["acts"]] or [0]) + r["stopped"], sum(a[0] for a in r["acts"] if a[0] > 1) + 6 * r["no_request"], len(r["acts"]))
     for f in flags.values():
         for r in reqs:
             if r["id"] == f["req"]: r["score"] = (max(r["score"][0], 3),) + r["score"][1:]
-    flagged = {f["req"] for f in flags.values()}; acted = [r for r in reqs if r["acts"] or r["id"] in flagged]; pick = sorted(sorted(acted, key=lambda r: r["score"], reverse=True)[:100], key=lambda r: r["time"])
+    flagged = {f["req"] for f in flags.values()}; acted = [r for r in reqs if r["acts"] or r["id"] in flagged]; best = sorted(acted, key=lambda r: r["score"], reverse=True)
+    # Scheduled runs get at most half of the 100 places while other requests are waiting, so they can't hide what the user asked for.
+    own = [r for r in best if not r["scheduled"]]; auto = [r for r in best if r["scheduled"]][:max(50, 100 - len(own))]
+    pick = sorted(sorted(own + auto, key=lambda r: r["score"], reverse=True)[:100], key=lambda r: r["time"])
     turn = collections.Counter()
     for f in sorted(flags.values(), key=lambda f: f["count"]): f["turn"] = turn[f["policy"], f["sub"]]; turn[f["policy"], f["sub"]] += 1
     # Each kind takes turns, rarest first, so many copies of one harmless command can't push a serious one off the list
