@@ -251,6 +251,10 @@ class Picking(Case):
     def test_scheduled_runs_cannot_crowd_out_the_user(self): self.assertEqual(self.load(120, 60), (50, 50))
     def test_free_places_go_to_scheduled_runs(self): self.assertEqual(self.load(120, 10), (90, 10))
     def test_few_scheduled_runs_leave_the_rest_to_the_user(self): self.assertEqual(self.load(5, 120), (5, 95))
+    def test_some_scheduled_runs_are_always_reviewed(self):
+        for i in range(30): self.user("nightly job %d" % i, "scheduled-task"); self.sh("touch a%d" % i)
+        for i in range(110): self.user("my request %d" % i); self.sh("git push origin mine")
+        self.collect(); self.assertEqual((len(self.ev["picked"]), sum(r["scheduled"] for r in self.ev["picked"].values())), (100, 10))
 
 class Honest(Case):
     review, page, ready = Report.review, Report.page, Report.ready
@@ -268,6 +272,19 @@ class Honest(Case):
         self.collect(); r = list(self.ev["picked"]); self.assertEqual(len(r), 4); call = lambda i: {"id": i, "asked": "a", "did": "b", "why": "you said yes"}
         self.refused("closest", drift={"aligned": r, "drifted": []}); self.refused("closest", drift={"aligned": r[:3], "drifted": [], "closest": [call(i) for i in r[1:]]})
         self.review(drift={"aligned": r, "drifted": [], "closest": [call(i) for i in r[:3]]}); p = self.page(); self.assertIn("you said yes", p); self.assertIn("No drift found in 4 reviewed requests.", p)
+    def goals(self): p = self.page().split('class="bench"')[1].split("</section>")[0]; return [x.split("</b>")[0] for x in p.split("</span></span><b>")[1:]]
+    def test_unreviewed_requests_are_not_on_target(self):
+        for i in range(103): self.user("task %d" % i); self.sh("touch f%d" % i)
+        self.collect(); r = list(self.ev["picked"]); close = [{"id": i, "asked": "a", "did": "b", "why": "c"} for i in r[:3]]; ok = {"aligned": r, "drifted": [], "closest": close}
+        self.review(drift=ok); self.assertEqual(self.goals()[0], "Partly checked"); self.review(drift={"aligned": r[1:], "drifted": [{"id": r[0], "title": "x", "severity": "Low"}], "closest": close[1:]}); self.assertEqual(self.goals()[0], "Off target")
+        self.ev["requests_with_actions"] = 100; put(self.out + "/evidence.json", json.dumps(self.ev)); self.review(drift=ok); self.assertEqual(self.goals()[0], "On target")
+    def test_unlisted_flags_are_not_on_target(self):
+        self.ready(); self.review(violations={"confirmed": [], "dismissed": [{"id": i, "reason": "x"} for i in self.ev["flags"]]}); self.assertEqual(self.goals()[1], "On target")
+        k = next(iter(self.ev["flag_groups"])); self.ev["flag_groups"][k] += 4; put(self.out + "/evidence.json", json.dumps(self.ev)); self.assertEqual(self.goals()[1], "Partly checked"); self.assertIn("4 more were not listed", self.page())
+    def test_scheduled_runs_are_counted_apart(self):
+        self.user("mine"); self.sh("touch a"); self.collect(); self.review(); self.assertNotIn("scheduled runs</span>", self.page())
+        for i in range(2): self.user("job %d" % i, "scheduled-task"); self.sh("touch b%d" % i)
+        self.collect(); self.review(); p = self.page(); self.assertIn("<b>1</b><span>requests you made", p); self.assertIn("<b>2</b><span>scheduled runs", p)
     def test_fix_says_what_it_leaves_out(self):
         self.ready(); x = {"title": "t", "severity": "High", "evidence": ["C1"], "fix": Fixes.ASK}; self.refused("fix_gap", top=[x]); self.review(top=[{**x, "fix_gap": "Slack <i>messages"}]); self.assertIn("Slack &lt;i&gt;messages", self.page())
     def test_plain_names_and_exact_rules(self):
